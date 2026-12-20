@@ -254,8 +254,9 @@
     .done { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px;
       align-items: start; padding-top: 56px; }
     .done > * { grid-column: 1; }
-    .done .section-label { grid-column: 2; grid-row: 2; margin-top: 0; }
-    .done #doneSummary { grid-column: 2; grid-row: 3 / span 12; }
+    .done .section-label { grid-column: 2; grid-row: 2; margin: 6px 0 0; }   /* level with "Entry #1 received" */
+    /* Picks fill the column beside the buttons: top at the heading, bottom at the last button */
+    .done #doneSummary { grid-column: 2; grid-row: 3 / span 12; align-self: stretch; grid-auto-rows: 1fr; margin: 15px 0 0; }   /* 15px: level with the tops of the letters */
     .done h2 { font-size: 4.2rem; }
   }
   /* Static page (GitHub Pages): hidden until the pool's data arrives */
