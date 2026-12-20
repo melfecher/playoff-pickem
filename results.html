@@ -121,7 +121,13 @@
     border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: .84rem; min-width: 0; }
   .chips li .p { flex: 0 0 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
     font: 800 .95rem var(--display); background: var(--lo); color: var(--soft-text); }
-  .chips li .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chips li .t { flex: 1; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; hyphens: auto; }   /* long names wrap instead of being cut off */
+  @media (max-width: 359px) {   /* small phones (iPhone SE): points earned go under the name so city names fit */
+    .chips li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 7px; align-content: center; padding: 6px 7px; }
+    .chips li:not(:has(.e)) .p { grid-row: auto; }
+    .chips li .p { grid-row: 1 / span 2; }
+    .chips li .e { grid-column: 2; font-size: .85rem; line-height: 1.1; }
+  }
   .chips li .e { font: 700 .95rem var(--display); color: var(--accent-text); }
   .chips li.out { opacity: .45; }
   .chips li.out .t { text-decoration: line-through; }
@@ -220,7 +226,6 @@
     .panel::before { content: attr(data-title); display: block; font: 800 1.9rem/1 var(--display);
       text-transform: uppercase; letter-spacing: .01em; margin: 0 0 14px; }
     #picks { margin-top: 40px; }
-    .chips { grid-template-columns: 1fr 1fr 1fr; }
     .cta { max-width: 360px; }
     /* Team rows: round pills beside the name instead of underneath */
     .team { padding: 8px 14px; }
