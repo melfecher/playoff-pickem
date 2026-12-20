@@ -158,8 +158,11 @@
   .team.champ { border-color: var(--accent); background: var(--accent-soft); }
 
   /* All picks grid */
-  .grid-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
-    -webkit-overflow-scrolling: touch; }
+  /* The table scrolls inside its own box (both ways) so the team names and Wins row can stay pinned on top,
+     like a frozen row in a spreadsheet. The box is at most a screen tall, minus the tabs. */
+  .grid-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+    -webkit-overflow-scrolling: touch; max-height: calc(100vh - 84px); max-height: calc(100dvh - 84px); }
+  .grid thead { position: sticky; top: 0; z-index: 2; background: var(--surface-solid); }
   table.grid { border-collapse: separate; border-spacing: 0; font-size: .85rem; min-width: 100%; }
   .grid th, .grid td { padding: 7px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .grid thead th { vertical-align: bottom; font-weight: 600; color: var(--soft-text); }
@@ -235,11 +238,17 @@
     .wrap > * { grid-column: 1 / -1; }
     #standings { grid-column: 1; }
     #teams { grid-column: 2; }
+    /* Standings are exactly as tall as Team wins; with more entries than fit, the list scrolls inside.
+       contain: size keeps the list from making the row taller, so Team wins sets the height. */
+    #standings { contain: size; align-self: stretch; display: flex; flex-direction: column; min-height: 0; }
+    #standings .board { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      padding-right: 6px; margin-right: -6px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
     .tabs { display: none; }
     .panel.off { display: block; }
     .panel::before { content: attr(data-title); display: block; font: 800 1.9rem/1 var(--display);
       text-transform: uppercase; letter-spacing: .01em; margin: 0 0 14px; }
     #picks { margin-top: 40px; }
+    .grid-wrap { max-height: calc(100vh - 48px); }
     .cta { max-width: 360px; }
     /* Team rows: round pills beside the name instead of underneath */
     .team { padding: 8px 14px; }
@@ -427,6 +436,7 @@ PICKEM.load('results', function (R, mode) {
         '</button>' + (e.picks ? '<div class="detail"><ul class="chips">' + chips + '</ul></div>' : '') + '</li>';
     });
     $('standings').innerHTML = html + '</ol>';
+    $('standings').setAttribute('data-title', 'Standings · ' + R.entries.length + (R.entries.length === 1 ? ' entry' : ' entries'));
   }
   $('standings').addEventListener('click', function (e) {
     var b = e.target.closest('.row > button'); if (!b || b.disabled) return;
@@ -508,8 +518,10 @@ PICKEM.load('results', function (R, mode) {
     var w = 0;
     Array.prototype.forEach.call(table.querySelectorAll('th.team-h span'), function (s) { w = Math.max(w, ctx.measureText(s.textContent).width); });
     var a = 50 * Math.PI / 180;
-    table.style.setProperty('--hh', Math.ceil((w + 10) * Math.sin(a) + 14) + 'px');
-    table.style.setProperty('--spill', Math.max(0, Math.ceil((w + 10) * Math.cos(a) - 8)) + 'px');
+    var hh = Math.ceil((w + 10) * Math.sin(a) + 14);
+    table.style.setProperty('--hh', hh + 'px');
+    // The last slanted line runs from the bottom of the spare column to the top of the header: hh / tan(50°) across.
+    table.style.setProperty('--spill', Math.ceil(hh / Math.tan(a)) + 'px');
   }
 
   // ---------- Tabs ----------
