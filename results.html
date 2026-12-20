@@ -87,7 +87,7 @@
   .tabs button { font: 600 .9rem Inter, sans-serif; color: var(--muted); background: none; border: 0;
     border-radius: 10px; padding: 10px 4px; cursor: pointer; }
   .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
-  .panel[hidden] { display: none; }
+  .panel.off { display: none; }   /* phone tabs; desktop shows every panel */
   .note { background: var(--accent-soft); color: var(--soft-text); border-radius: 12px; padding: 12px 14px;
     font-size: .9rem; margin-bottom: 14px; }
   .note strong { color: var(--text); }
@@ -216,7 +216,7 @@
     #standings { grid-column: 1; }
     #teams { grid-column: 2; }
     .tabs { display: none; }
-    .panel[hidden] { display: block; }
+    .panel.off { display: block; }
     .panel::before { content: attr(data-title); display: block; font: 800 1.9rem/1 var(--display);
       text-transform: uppercase; letter-spacing: .01em; margin: 0 0 14px; }
     #picks { margin-top: 40px; }
@@ -275,7 +275,7 @@ window.PICKEM = (function () {
       if (asked && !pools[asked]) { failed('No pool called "' + asked + '" is set up.'); return; }
       P.pool = asked || keys[0] || '';
       if (!P.pool) { html.classList.remove('loading'); ready(null, 'demo'); return; }
-      P.api = pools[P.pool];
+      P.api = String(pools[P.pool]).trim().split(/[?#]/)[0];   // anything pasted after /exec is ignored
       P.setSport(P.pool);
       fetch(P.api + '?api=' + kind)
         .then(function (r) { return r.json(); })
@@ -347,8 +347,8 @@ window.PICKEM = (function () {
   </div>
 
   <section class="panel" id="standings" data-title="Standings"></section>
-  <section class="panel" id="teams" data-title="Team wins" hidden></section>
-  <section class="panel" id="picks" data-title="All picks" hidden></section>
+  <section class="panel off" id="teams" data-title="Team wins"></section>
+  <section class="panel off" id="picks" data-title="All picks"></section>
 
   <p class="updated" id="updated"></p>
 </div>
@@ -483,7 +483,7 @@ PICKEM.load('results', function (R, mode) {
     var b = e.target.closest('button'); if (!b) return;
     Array.prototype.forEach.call(this.children, function (x) {
       var on = x === b; x.setAttribute('aria-selected', on);
-      $(x.dataset.tab).hidden = !on;
+      $(x.dataset.tab).classList.toggle('off', !on);
     });
   });
 
