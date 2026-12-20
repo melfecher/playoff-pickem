@@ -163,8 +163,19 @@
   table.grid { border-collapse: separate; border-spacing: 0; font-size: .85rem; min-width: 100%; }
   .grid th, .grid td { padding: 7px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .grid thead th { vertical-align: bottom; font-weight: 600; color: var(--soft-text); }
-  .grid thead th.team-h span { writing-mode: vertical-rl; transform: rotate(180deg); display: inline-block;
-    font: 700 .9rem var(--display); text-transform: uppercase; letter-spacing: .02em; max-height: 120px; }
+  /* Team names slant up to the right, full length; the header height and the spare column on the right
+     (room for the last names' tails) are set from the longest name in renderPicks() */
+  .grid thead th.team-h { position: relative; height: var(--hh, 110px); min-width: 34px; padding: 0; }
+  /* Each name runs up the middle of its lane: the span's left-middle point sits at the column's bottom centre */
+  .grid thead th.team-h span { position: absolute; left: 50%; bottom: -8px; height: 16px; line-height: 16px;
+    transform-origin: 0 50%; transform: rotate(-50deg) translateX(10px); white-space: nowrap;
+    font: 600 .8rem Inter, sans-serif; color: var(--soft-text); }
+  /* Slanted lines between the names, continuing the column edges */
+  .grid thead tr:first-child th.team-h::before, .grid thead tr:first-child th.spill::before {
+    content: ''; position: absolute; left: 0; bottom: 0; width: calc(var(--hh, 110px) * 1.31); height: 1px;
+    background: var(--line); transform-origin: 0 100%; transform: rotate(-50deg); pointer-events: none; }
+  .grid thead tr:first-child th.spill { position: relative; }
+  .grid .spill, .grid thead tr.wins th.spill { width: var(--spill, 0); min-width: var(--spill, 0); padding: 0; border-bottom-color: transparent; background: none; }
   .grid thead tr.wins th { font: 800 1rem var(--display); color: var(--accent-text); border-bottom: 2px solid var(--line); }
   .grid thead tr.wins th.lbl { font: 600 .7rem Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .grid th.out span, .grid tr.wins th.out { opacity: .4; }
@@ -173,7 +184,10 @@
   .grid td.tot { font: 800 1.05rem var(--display); color: var(--text); }
   .grid td.v { color: var(--muted); }
   .grid td.v.scored { color: var(--accent-ink); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
-  .grid td.v.out { opacity: .35; }
+  .grid td.v.out { color: color-mix(in srgb, var(--muted) 35%, transparent); }
+  /* Every other entry row slightly lighter. An inset shadow sits on top of the cell's own shading
+     (green when the team scored), so the stripe shows on every cell. */
+  .grid tbody tr:nth-child(even) td:not(.spill) { box-shadow: inset 0 0 0 999px rgba(255,255,255,.05); }
   .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .75rem; color: var(--muted); margin: 10px 2px 0; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
@@ -465,22 +479,37 @@ PICKEM.load('results', function (R, mode) {
     var teams = R.teams.slice().sort(function (a, b) { return b.wins - a.wins || (a.out - b.out); });
     var h = '<div class="grid-wrap"><table class="grid"><thead><tr><th class="sticky">Entry</th><th>Pts</th>';
     teams.forEach(function (t) { h += '<th class="team-h' + (t.out ? ' out' : '') + '"><span>' + esc(t.name) + '</span></th>'; });
-    h += '</tr><tr class="wins"><th class="sticky lbl">Wins</th><th></th>';
+    h += '<th class="spill"></th></tr><tr class="wins"><th class="sticky lbl">Wins</th><th></th>';
     teams.forEach(function (t) { h += '<th' + (t.out ? ' class="out"' : '') + '>' + t.wins + (t.champ ? '🏆' : '') + '</th>'; });
-    h += '</tr></thead><tbody>';
+    h += '<th class="spill"></th></tr></thead><tbody>';
     R.entries.forEach(function (e) {
       h += '<tr><td class="sticky">' + esc(e.name) + '</td><td class="tot">' + fmt(e.total) + '</td>';
       teams.forEach(function (t) {
         var pts = e.picks[t.name], got = teamScore(pts, t);
         h += '<td class="v' + (got ? ' scored' : '') + (t.out && !got ? ' out' : '') + '">' + pts + '</td>';
       });
-      h += '</tr>';
+      h += '<td class="spill"></td></tr>';
     });
     h += '</tbody></table></div>' +
       '<div class="legend"><span>Numbers are the points each entry assigned.</span>' +
       '<span><i style="background:var(--accent-soft);outline:1px solid var(--accent)"></i>Team has scored</span>' +
       '<span><i style="background:var(--lo);opacity:.5"></i>Eliminated</span></div>';
     $('picks').innerHTML = h;
+    sizeHeaders();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeHeaders);
+  }
+
+  // Header height and right-hand spare room for the slanted names, from the longest name (works while the tab is hidden).
+  function sizeHeaders() {
+    var table = document.querySelector('table.grid'); if (!table) return;
+    var span = table.querySelector('th.team-h span'); if (!span) return;
+    var cs = getComputedStyle(span), ctx = document.createElement('canvas').getContext('2d');
+    ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    var w = 0;
+    Array.prototype.forEach.call(table.querySelectorAll('th.team-h span'), function (s) { w = Math.max(w, ctx.measureText(s.textContent).width); });
+    var a = 50 * Math.PI / 180;
+    table.style.setProperty('--hh', Math.ceil((w + 10) * Math.sin(a) + 14) + 'px');
+    table.style.setProperty('--spill', Math.max(0, Math.ceil((w + 10) * Math.cos(a) - 8)) + 'px');
   }
 
   // ---------- Tabs ----------
