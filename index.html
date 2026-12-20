@@ -188,6 +188,7 @@
   .done .check { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
     background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); font-size: 1.8rem; font-weight: 700; margin-bottom: 14px; }
   .done h2 { font-size: 3rem; margin: 4px 0 6px; }
+  .done .tip { color: var(--muted); opacity: .75; font-size: .8rem; line-height: 1.45; margin: -6px 0 0; }
   .pay-label { margin: 22px 0 8px; color: var(--soft-text); font-weight: 500; }
   .pay-label strong { color: var(--text); }
   .pay { margin: 0 0 8px; }
@@ -303,7 +304,7 @@ window.PICKEM = (function () {
       if (asked && !pools[asked]) { failed('No pool called "' + asked + '" is set up.'); return; }
       P.pool = asked || keys[0] || '';
       if (!P.pool) { html.classList.remove('loading'); ready(null, 'demo'); return; }
-      P.api = pools[P.pool];
+      P.api = String(pools[P.pool]).trim().split(/[?#]/)[0];   // anything pasted after /exec is ignored
       P.setSport(P.pool);
       fetch(P.api + '?api=' + kind)
         .then(function (r) { return r.json(); })
@@ -420,6 +421,7 @@ window.PICKEM = (function () {
     <div class="eyebrow" id="entryLabel">Entry received</div>
     <h2>You're in!</h2>
     <p class="sub" id="doneMsg"></p>
+      <p class="tip" id="spamTip" hidden></p>
 
     <p class="pay-label">Complete your entry with <strong>$<span class="fee"></span></strong>:</p>
     <a class="btn btn-venmo pay" id="venmoBtn" target="_blank" rel="noopener">Pay @<span class="venmo"></span> with Venmo</a>
@@ -735,7 +737,7 @@ PICKEM.load('boot', function (boot, mode) {
       }
       $('sheetMsg').textContent = m;
     };
-    if (demo) { setTimeout(function () { ok({ entryNumber: 1, emailed: true }); }, 500); return; }
+    if (demo) { setTimeout(function () { ok({ entryNumber: 1, emailed: true, sender: 'organizer@example.com' }); }, 500); return; }
     if (mode === 'static') {
       PICKEM.post({ action: 'submit', entry: payload })
         .then(function (res) { if (res && res.error) fail({ message: res.error }); else ok(res); })
@@ -766,6 +768,8 @@ PICKEM.load('boot', function (boot, mode) {
     $('doneMsg').textContent = 'Your picks are locked in.' +
       (res.emailed ? ' A confirmation email is on its way to ' + p.email + '.' :
        boot.emailOn ? " We couldn't send your confirmation email, but your entry is saved." : '');
+    $('spamTip').textContent = "Don't see it? Check your spam folder" + (res.sender ? ' for an email from ' + res.sender : '') + '.';
+    $('spamTip').hidden = !res.emailed;
     $('venmoBtn').href = venmoUrl(venmoNote(p.name, entryNo));
     $('venmoBtn').target = isPhone ? '_top' : '_blank';
     $('doneSummary').innerHTML = summaryHtml(p.ranking);
