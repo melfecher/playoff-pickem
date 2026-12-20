@@ -1,0 +1,8 @@
+// Each pool's Apps Script web app URL: in Apps Script, Deploy > Manage deployments, copy the Web app URL (ends in /exec).
+// Pick a pool with ?pool= in the address, e.g. https://<username>.github.io/playoff-pickem/?pool=nhl
+// With no ?pool= the page uses the first one filled in. Leave the others ''.
+window.PICKEM_POOLS = {
+  nfl: 'https://script.google.com/macros/s/AKfycbxZHxK6pZp86pD9v7PQKmJi55Y23sEeb5WQijsx2Gb-52SL41QUC8EM7BPJTWXiKVyv/exec?api=boot',
+  nhl: '',
+  mlb: '',
+};

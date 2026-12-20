@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NFL Playoff Pick'em</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ===== Theme: Lime. All colors live here. ===== */
+  :root {
+    --display: "Barlow Condensed", Impact, sans-serif;
+    --bg: #0b0d10;
+    --glow: rgba(155,225,93,.08);
+    --hero: linear-gradient(160deg, #1d2a16 0%, #0b0d10 85%);
+    --stripe: rgba(155,225,93,.30);   /* header art color */
+    --surface: rgba(255,255,255,.05); --surface-solid: #181b1f; --line: rgba(255,255,255,.09);
+    --shadow: none;
+    --text: #f2f5f3; --muted: #949a96; --soft-text: #ccd4cf;
+    --accent: #9be15d; --accent-2: #5fd07a; --accent-ink: #0b1406; --accent-text: #a6e86c;
+    --accent-soft: rgba(155,225,93,.11);
+    --afc: #ff6b7a; --afc-soft: rgba(255,107,122,.14);
+    --nfc: #5aa9ff; --nfc-soft: rgba(90,169,255,.15);
+    --hi: #9be15d; --lo: #1f2326;          /* point badge: top pick -> bottom pick */
+    --pts-ink: #08140a; --pts-ink-low: #ccd4cf;
+    --err: #fda4af;
+    --overlay: rgba(4,7,12,.6);
+    --venmo: #008cff; --venmo-ink: #fff;
+  }
+  /* ===== Theme: Ice (NHL). Same layout, icy blue in place of lime. ===== */
+  html.nhl {
+    --bg: #090c11;
+    --glow: rgba(110,215,255,.12);
+    --hero: linear-gradient(160deg, #0f2740 0%, #090c11 85%);
+    --stripe: rgba(130,215,255,.32);
+    --accent: #7ddcff; --accent-2: #45a6ff; --accent-ink: #03101b; --accent-text: #8ee4ff;
+    --accent-soft: rgba(125,220,255,.12);
+    --hi: #7ddcff; --lo: #1e232a;
+    --pts-ink: #04111c;
+  }
+  /* ===== Theme: Orange (MLB) ===== */
+  html.mlb {
+    --bg: #0d0b0a;
+    --glow: rgba(255,110,20,.14);
+    --hero: linear-gradient(160deg, #3d1a05 0%, #0d0b0a 85%);
+    --stripe: rgba(255,120,40,.36);
+    --accent: #ff7a1a; --accent-2: #ff5200; --accent-ink: #170600; --accent-text: #ff8f3d;
+    --accent-soft: rgba(255,122,26,.13);
+    --hi: #ff7a1a; --lo: #26201c;
+    --pts-ink: #170600;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; min-height: 100vh; color: var(--text);
+    font: 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    background: radial-gradient(100% 45% at 50% -10%, var(--glow), transparent 70%), var(--bg); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 120px; }
+  .eyebrow { font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent-text); margin-top: 6px; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase;
+    letter-spacing: .005em; line-height: .95; }
+  h1 { font-size: 3rem; margin: 6px 0 10px; }
+  /* Header band */
+  [hidden] { display: none !important; }   /* hidden always wins, even over the desktop grid layouts */
+  .hero { position: relative; overflow: hidden; margin: -20px -16px 18px; padding: 18px 16px 50px;
+    background: var(--hero); }
+  /* Header art: yard lines in broadcast perspective */
+  .hero-art { position: absolute; pointer-events: none; color: var(--stripe);
+    fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .art-field { left: -35%; width: 170%; bottom: -10px; height: 190%; stroke-width: 1.6;
+    transform-origin: 50% 100%; transform: perspective(260px) rotateX(58deg);
+    -webkit-mask-image: linear-gradient(180deg, transparent 5%, #000 70%);
+            mask-image: linear-gradient(180deg, transparent 5%, #000 70%); }
+  .art-field text { fill: currentColor; stroke: none; font: 700 24px var(--display); }
+  .hero > *:not(.hero-art) { position: relative; z-index: 1; }
+  .hero h1 { margin: 2px 0 0; font-size: 2.6rem; }
+  .hero .eyebrow { margin-top: 0; }
+  .sub { color: var(--muted); font-size: .95rem; margin: 0 0 14px; }
+
+  /* How it works dropdown */
+  details.rules { background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow); margin-bottom: 18px; overflow: hidden; }
+  details.rules summary { list-style: none; cursor: pointer; padding: 14px 16px; display: flex;
+    align-items: center; justify-content: space-between; font-weight: 600; }
+  details.rules summary::-webkit-details-marker { display: none; }
+  details.rules summary .chev { color: var(--muted); transition: transform .2s; font-size: .8rem; }
+  details.rules[open] summary .chev { transform: rotate(180deg); }
+  details.rules summary .pill { font-size: .72rem; font-weight: 600; color: var(--accent-text);
+    background: var(--accent-soft); padding: 3px 9px; border-radius: 999px; margin-left: 8px; }
+  .rules-body { padding: 0 16px 16px; font-size: .93rem; color: var(--soft-text); }
+  .rules-body p { margin: 0 0 8px; }
+  .rules-body strong { color: var(--text); }
+  .rules-body hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+  .rules-body a { color: var(--accent-text); }
+  .rules-body .ex { background: var(--accent-soft); border-left: 3px solid var(--accent);
+    padding: 12px 14px; border-radius: 0 12px 12px 0; margin-top: 4px; }
+
+  .fields { display: grid; gap: 12px; margin-bottom: 30px; }   /* extra room so the rules box doesn't crowd Email */
+  label { font-size: .8rem; font-weight: 500; color: var(--muted); display: block; margin-bottom: 5px; }
+  label .hint { font-size: .72rem; font-weight: 400; opacity: .75; margin-left: 2px; }
+  @media (max-width: 359px) { label .hint { display: block; margin: 2px 0 0; } label .hint .sep { display: none; } }   /* smallest phones: hint on its own line */
+  input { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  input::placeholder { color: var(--muted); opacity: .7; }
+  input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .legend { display: flex; justify-content: space-between; color: var(--muted);
+    font-size: .8rem; padding: 0 4px 8px; }
+
+  /* Team rows */
+  ol#list { list-style: none; margin: 0; padding: 0; }
+  .item { display: flex; align-items: center; gap: 12px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; box-shadow: var(--shadow);
+    min-height: 62px; padding: 7px 0 7px 8px; user-select: none; -webkit-user-select: none; }
+  .item.dragging { position: fixed; z-index: 50; margin: 0; background: var(--surface-solid);
+    box-shadow: 0 0 0 2px var(--accent), 0 18px 40px rgba(0,0,0,.35);
+    transform: scale(1.03); pointer-events: none; }
+  .placeholder { border: 2px dashed var(--accent); opacity: .45; border-radius: 14px; margin-bottom: 8px; }
+  /* --t runs from 1 (top pick) to 0 (bottom pick) */
+  .pts { flex: 0 0 46px; height: 46px; border-radius: 10px; display: grid; place-items: center;
+    font-family: var(--display); font-weight: 800; font-size: 1.6rem; color: var(--pts-ink);
+    background: var(--hi);
+    background: color-mix(in oklab, var(--hi) calc(var(--t, 1) * 100%), var(--lo)); }
+  .pts.low { color: var(--pts-ink-low); }
+  .team { flex: 1; min-width: 0; }
+  .team .nm { font-family: var(--display); font-weight: 700; font-size: 1.3rem; text-transform: uppercase;
+    letter-spacing: .01em; line-height: 1.1;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .team .meta { font-size: .75rem; color: var(--muted); margin-top: 1px; }
+  .tag { font-weight: 600; font-size: .66rem; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; }
+  .tag.red { color: var(--afc); background: var(--afc-soft); }
+  .tag.blue { color: var(--nfc); background: var(--nfc-soft); }
+  .arrows { display: flex; flex-direction: column; }
+  .arrows button { background: none; border: 0; color: var(--muted); width: 36px; height: 24px;
+    font-size: 13px; padding: 0; cursor: pointer; }
+  .arrows button:disabled { opacity: .2; }
+  .handle { flex: 0 0 48px; align-self: stretch; display: grid; place-items: center;
+    color: var(--muted); cursor: grab; touch-action: none; }
+  .handle svg { width: 22px; height: 22px; }
+
+  /* Bottom bar + buttons */
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line); padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .bar .in { max-width: 560px; margin: 0 auto; }
+  .msg { font-size: .85rem; margin-bottom: 8px; color: var(--err); }
+  .msg:empty { display: none; }
+  .btn { display: block; width: 100%; text-align: center; text-decoration: none; cursor: pointer;
+    font: 700 1.05rem/1.2 Inter, -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -.005em;
+    padding: 16px; border: 0; border-radius: 12px; }
+  .btn-primary { text-transform: uppercase; letter-spacing: .05em; background: var(--accent); background: linear-gradient(100deg, var(--accent), var(--accent-2));
+    color: var(--accent-ink); }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-primary:disabled { opacity: .6; }
+  .btn-venmo { background: var(--venmo); color: var(--venmo-ink); }
+  .btn-ghost { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); margin-top: 10px;
+    border: 1.5px solid color-mix(in srgb, var(--text) 55%, transparent); padding: 14.5px 16px;
+    text-transform: uppercase; letter-spacing: .05em; }
+  .btn-ghost:hover { border-color: var(--text); }
+  .btn-ghost:active { transform: translateY(1px); }
+
+  /* Review sheet */
+  .sheet-bg { position: fixed; inset: 0; z-index: 40; background: var(--overlay); backdrop-filter: blur(3px);
+    display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-bg[hidden] { display: none; }
+  .sheet { width: 100%; max-width: 560px; max-height: 88vh; overflow: auto; background: var(--surface-solid);
+    border-radius: 22px 22px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+    animation: up .22s ease-out; }
+  @keyframes up { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+  .sheet h3 { font-size: 1.5rem; margin: 0 0 2px; }
+  .sheet .who { color: var(--muted); font-size: .9rem; margin: 0 0 12px; word-break: break-all; }
+
+  /* Picks summary (review sheet + confirmation) */
+  .summary { list-style: none; margin: 0 0 14px; padding: 0; display: grid;
+    grid-template-columns: 1fr 1fr; gap: 6px; }
+  .summary li { display: flex; align-items: center; gap: 8px; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: .88rem; min-width: 0; }
+  .summary li b { flex: 0 0 28px; height: 28px; border-radius: 7px; display: grid; place-items: center;
+    font-family: var(--display); font-weight: 800; font-size: 1.05rem; color: var(--pts-ink);
+    background: var(--hi); background: color-mix(in oklab, var(--hi) calc(var(--t, 1) * 100%), var(--lo)); }
+  .summary li b.low { color: var(--pts-ink-low); }
+  .summary li span { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Confirmation page */
+  .done { padding-top: 18px; }
+  .done .check { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); font-size: 1.8rem; font-weight: 700; margin-bottom: 14px; }
+  .done h2 { font-size: 3rem; margin: 4px 0 6px; }
+  .pay-label { margin: 22px 0 8px; color: var(--soft-text); font-weight: 500; }
+  .pay-label strong { color: var(--text); }
+  .pay { margin: 0 0 8px; }
+  .section-label { font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin: 20px 0 8px; }
+
+  .standings-link { margin-top: 10px; }
+  .standings-link[hidden] { display: none; }
+  .closed { background: var(--surface); border-radius: 12px; padding: 16px; text-align: center; }
+  .demo { background: #3a2a00; color: #ffe39a; font-size: .8rem; padding: 6px 10px;
+    border-radius: 8px; margin-bottom: 10px; }
+  /* Sport switch: <html> gets the sport's class (nfl, nhl or mlb); other sports' art and wording are hidden */
+  html:not(.nfl) .sport-nfl, html:not(.nhl) .sport-nhl, html:not(.mlb) .sport-mlb { display: none !important; }
+  .bb-dirt { color: var(--stripe); }
+  .bb-chalk { color: rgba(255, 240, 225, .42); }
+  .bb-chalk .base { fill: rgba(255, 245, 235, .75); stroke: none; }
+  /* Diamond: broadcast-style tilt, set off to the right so it bleeds off the edge and clears the title */
+  .art-field.sport-mlb, .art-wide.sport-mlb { overflow: visible; }
+  .art-field.sport-mlb { transform: perspective(400px) rotateX(30deg); left: -5%; }
+  .art-wide.sport-mlb { transform: perspective(700px) rotateX(30deg); left: 22%; }
+  .rk-red { color: rgba(255, 107, 122, .34); }
+  .rk-blue { color: rgba(90, 169, 255, .36); }
+  .hero-art .ln { stroke-width: 3; }
+  .art-wide.sport-nhl { overflow: visible; }
+  .art-wide .ln { stroke-width: 2.2; }
+  .hero-art .thin { stroke-width: 1.2; }
+  .hero-art .dot { fill: currentColor; stroke: none; }
+
+  .art-wide { display: none; }
+
+  /* ---------- Desktop (wide screens only; phones never see these rules) ---------- */
+  @media (min-width: 960px) {
+    body { overflow-x: hidden; }
+    .wrap { max-width: 1120px; padding: 0 32px 64px; }
+    .hero { margin: 0 calc(50% - 50vw) 36px; padding: 64px max(32px, calc(50vw - 528px)) 110px; }
+    .art-field { display: none; }
+    .art-wide { display: block; left: -8%; width: 116%; bottom: -10px; height: 260%; stroke-width: 1.4;
+      transform-origin: 50% 100%; transform: perspective(420px) rotateX(60deg);
+      -webkit-mask-image: linear-gradient(180deg, transparent 8%, #000 72%);
+              mask-image: linear-gradient(180deg, transparent 8%, #000 72%); }
+    .art-wide text { fill: currentColor; stroke: none; font: 700 26px var(--display); }
+    .hero h1 { font-size: 5rem; }
+    .hero .eyebrow { font-size: .85rem; }
+
+    .cols { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 48px; align-items: start; }
+    /* Name and email first; the rules underneath scroll inside the column if they run long. Review sits under the rankings. */
+    .side { position: sticky; top: 24px; display: flex; flex-direction: column;
+      max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: thin; }
+    .side .fields { order: 1; margin-bottom: 18px; }
+    .side details.rules { order: 3; margin: 20px 0 0; flex-shrink: 0; }
+    .bar { position: static; background: none; backdrop-filter: none; border: 0; padding: 0; }
+    .bar .in { max-width: none; }
+    .main .bar { position: sticky; bottom: 0; z-index: 20; margin-top: 4px; padding: 22px 0 24px;
+      background: linear-gradient(180deg, transparent, var(--bg) 22px); }   /* short fade, then solid so messages stay readable */
+    .main .bar .msg { background: var(--bg); margin: 0; padding: 4px 0 10px; }   /* error message always on a solid background */
+    .legend { margin-top: 0; }
+    .item { cursor: grab; }
+
+    .sheet-bg { align-items: center; }
+    .sheet { max-width: 640px; border-radius: 22px; padding: 26px 28px 24px; }
+    .sheet .grab { display: none; }
+
+    .done { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px;
+      align-items: start; padding-top: 56px; }
+    .done > * { grid-column: 1; }
+    .done .section-label { grid-column: 2; grid-row: 2; margin-top: 0; }
+    .done #doneSummary { grid-column: 2; grid-row: 3 / span 12; }
+    .done h2 { font-size: 4.2rem; }
+  }
+  /* Static page (GitHub Pages): hidden until the pool's data arrives */
+  .load-msg { display: none; }
+  html.loading body > .wrap { visibility: hidden; }
+  html.loading .load-msg { display: block; position: fixed; left: 0; right: 0; top: 40vh; padding: 0 24px;
+    text-align: center; font: 500 1rem Inter, sans-serif; color: var(--text); opacity: .75; }
+  html.loading .load-msg.err { opacity: 1; }
+</style>
+</head>
+<body>
+<script type="application/json" id="boot"><?!= boot ?></script>
+<script>
+// Where the data comes from. Inside Apps Script the server fills in #boot above.
+// As a static page (GitHub Pages) #boot is left unfilled, so the page reads pools.js and asks the
+// Apps Script web app for the data instead. With no pool set up it shows sample data.
+window.PICKEM = (function () {
+  var html = document.documentElement, raw = document.getElementById('boot').textContent;
+  var P = { isStatic: /^\s*<\?/.test(raw), boot: null, api: '', pool: '' };
+  var asked = (location.search.match(/[?&]pool=([\w-]+)/) || [])[1] || '';
+  if (!P.isStatic) { try { P.boot = JSON.parse(raw); } catch (e) {} }
+  P.setSport = function (s) {
+    s = /^(nfl|nhl|mlb)$/.test(s) ? s : 'nfl';
+    html.classList.remove('nfl', 'nhl', 'mlb'); html.classList.add(s);
+    if (P.isStatic) {
+      var icon = document.getElementById('favicon');
+      if (!icon) { icon = document.createElement('link'); icon.id = 'favicon'; icon.rel = 'icon'; document.head.appendChild(icon); }
+      icon.href = 'icons/icon-' + s + '.png';
+    }
+  };
+  P.setSport((P.boot && P.boot.sport) || asked);
+  if (P.isStatic) html.classList.add('loading');
+
+  function failed(text) {
+    var box = document.getElementById('loadMsg');
+    if (box) { box.textContent = text; box.classList.add('err'); }
+  }
+  // kind: 'boot' (entry form) or 'results'. ready(data, mode): mode is 'gas', 'static' or 'demo'.
+  P.load = function (kind, ready) {
+    if (!P.isStatic) { ready(P.boot, P.boot && P.boot.teams ? 'gas' : 'demo'); return; }
+    var s = document.createElement('script');
+    s.src = 'pools.js';
+    s.onload = s.onerror = function () {
+      var pools = window.PICKEM_POOLS || {};
+      var keys = Object.keys(pools).filter(function (k) { return pools[k]; });
+      if (asked && !pools[asked]) { failed('No pool called "' + asked + '" is set up.'); return; }
+      P.pool = asked || keys[0] || '';
+      if (!P.pool) { html.classList.remove('loading'); ready(null, 'demo'); return; }
+      P.api = pools[P.pool];
+      P.setSport(P.pool);
+      fetch(P.api + '?api=' + kind)
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data || data.error) throw new Error((data && data.error) || 'empty');
+          P.setSport(data.sport);
+          html.classList.remove('loading');
+          ready(data, 'static');
+        })
+        .catch(function (err) {
+          if (window.console) console.error('Pool data did not load:', err);
+          failed("Couldn't load the pool. Refresh the page to try again.");
+        });
+    };
+    document.head.appendChild(s);
+  };
+  // Sends {action, entry} to the web app. Plain text so the browser sends it without a preflight check.
+  P.post = function (body) {
+    return fetch(P.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  };
+  return P;
+})();
+</script>
+<div id="loadMsg" class="load-msg" role="status">Loading…</div>
+
+<div class="wrap" id="app">
+  <div id="demoNote" class="demo" hidden>Preview mode: not connected to Google Sheets. Submissions are not saved.</div>
+
+  <div id="formView">
+    <header class="hero">
+      <!-- Yard lines, hash marks, numbers -->
+      <svg class="hero-art art-field sport-nfl" viewBox="0 0 390 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M15 10 V140 M60 10 V140 M105 10 V140 M150 10 V140 M195 10 V140 M240 10 V140 M285 10 V140 M330 10 V140 M375 10 V140"/>
+        <path d="M24 52 v7 M24 91 v7 M33 52 v7 M33 91 v7 M42 52 v7 M42 91 v7 M51 52 v7 M51 91 v7 M69 52 v7 M69 91 v7 M78 52 v7 M78 91 v7 M87 52 v7 M87 91 v7 M96 52 v7 M96 91 v7 M114 52 v7 M114 91 v7 M123 52 v7 M123 91 v7 M132 52 v7 M132 91 v7 M141 52 v7 M141 91 v7 M159 52 v7 M159 91 v7 M168 52 v7 M168 91 v7 M177 52 v7 M177 91 v7 M186 52 v7 M186 91 v7 M204 52 v7 M204 91 v7 M213 52 v7 M213 91 v7 M222 52 v7 M222 91 v7 M231 52 v7 M231 91 v7 M249 52 v7 M249 91 v7 M258 52 v7 M258 91 v7 M267 52 v7 M267 91 v7 M276 52 v7 M276 91 v7 M294 52 v7 M294 91 v7 M303 52 v7 M303 91 v7 M312 52 v7 M312 91 v7 M321 52 v7 M321 91 v7 M339 52 v7 M339 91 v7 M348 52 v7 M348 91 v7 M357 52 v7 M357 91 v7 M366 52 v7 M366 91 v7 M384 52 v7 M384 91 v7 M393 52 v7 M393 91 v7"/>
+        <text x="55" y="132" text-anchor="end">1</text><text x="65" y="132">0</text><text x="145" y="132" text-anchor="end">2</text><text x="155" y="132">0</text><text x="235" y="132" text-anchor="end">3</text><text x="245" y="132">0</text><text x="325" y="132" text-anchor="end">4</text><text x="335" y="132">0</text>
+      </svg>
+      <!-- Desktop only: the full field, goal line to goal line -->
+      <svg class="hero-art art-wide sport-nfl" viewBox="0 0 880 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M40 10 V140 M80 10 V140 M120 10 V140 M160 10 V140 M200 10 V140 M240 10 V140 M280 10 V140 M320 10 V140 M360 10 V140 M400 10 V140 M440 10 V140 M480 10 V140 M520 10 V140 M560 10 V140 M600 10 V140 M640 10 V140 M680 10 V140 M720 10 V140 M760 10 V140 M800 10 V140 M840 10 V140"/>
+        <path d="M48 52 v7 M48 91 v7 M56 52 v7 M56 91 v7 M64 52 v7 M64 91 v7 M72 52 v7 M72 91 v7 M88 52 v7 M88 91 v7 M96 52 v7 M96 91 v7 M104 52 v7 M104 91 v7 M112 52 v7 M112 91 v7 M128 52 v7 M128 91 v7 M136 52 v7 M136 91 v7 M144 52 v7 M144 91 v7 M152 52 v7 M152 91 v7 M168 52 v7 M168 91 v7 M176 52 v7 M176 91 v7 M184 52 v7 M184 91 v7 M192 52 v7 M192 91 v7 M208 52 v7 M208 91 v7 M216 52 v7 M216 91 v7 M224 52 v7 M224 91 v7 M232 52 v7 M232 91 v7 M248 52 v7 M248 91 v7 M256 52 v7 M256 91 v7 M264 52 v7 M264 91 v7 M272 52 v7 M272 91 v7 M288 52 v7 M288 91 v7 M296 52 v7 M296 91 v7 M304 52 v7 M304 91 v7 M312 52 v7 M312 91 v7 M328 52 v7 M328 91 v7 M336 52 v7 M336 91 v7 M344 52 v7 M344 91 v7 M352 52 v7 M352 91 v7 M368 52 v7 M368 91 v7 M376 52 v7 M376 91 v7 M384 52 v7 M384 91 v7 M392 52 v7 M392 91 v7 M408 52 v7 M408 91 v7 M416 52 v7 M416 91 v7 M424 52 v7 M424 91 v7 M432 52 v7 M432 91 v7 M448 52 v7 M448 91 v7 M456 52 v7 M456 91 v7 M464 52 v7 M464 91 v7 M472 52 v7 M472 91 v7 M488 52 v7 M488 91 v7 M496 52 v7 M496 91 v7 M504 52 v7 M504 91 v7 M512 52 v7 M512 91 v7 M528 52 v7 M528 91 v7 M536 52 v7 M536 91 v7 M544 52 v7 M544 91 v7 M552 52 v7 M552 91 v7 M568 52 v7 M568 91 v7 M576 52 v7 M576 91 v7 M584 52 v7 M584 91 v7 M592 52 v7 M592 91 v7 M608 52 v7 M608 91 v7 M616 52 v7 M616 91 v7 M624 52 v7 M624 91 v7 M632 52 v7 M632 91 v7 M648 52 v7 M648 91 v7 M656 52 v7 M656 91 v7 M664 52 v7 M664 91 v7 M672 52 v7 M672 91 v7 M688 52 v7 M688 91 v7 M696 52 v7 M696 91 v7 M704 52 v7 M704 91 v7 M712 52 v7 M712 91 v7 M728 52 v7 M728 91 v7 M736 52 v7 M736 91 v7 M744 52 v7 M744 91 v7 M752 52 v7 M752 91 v7 M768 52 v7 M768 91 v7 M776 52 v7 M776 91 v7 M784 52 v7 M784 91 v7 M792 52 v7 M792 91 v7 M808 52 v7 M808 91 v7 M816 52 v7 M816 91 v7 M824 52 v7 M824 91 v7 M832 52 v7 M832 91 v7"/>
+        <text x="115" y="132" text-anchor="end">1</text><text x="125" y="132">0</text><text x="195" y="132" text-anchor="end">2</text><text x="205" y="132">0</text><text x="275" y="132" text-anchor="end">3</text><text x="285" y="132">0</text><text x="355" y="132" text-anchor="end">4</text><text x="365" y="132">0</text><text x="435" y="132" text-anchor="end">5</text><text x="445" y="132">0</text><text x="515" y="132" text-anchor="end">4</text><text x="525" y="132">0</text><text x="595" y="132" text-anchor="end">3</text><text x="605" y="132">0</text><text x="675" y="132" text-anchor="end">2</text><text x="685" y="132">0</text><text x="755" y="132" text-anchor="end">1</text><text x="765" y="132">0</text>
+      </svg>
+      <!-- Rink (NHL) -->
+      <svg class="hero-art art-field sport-nhl" viewBox="0 0 390 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g class="rk-red"><path class="ln" d="M195.0 10 V140"/><path class="thin" d="M-0.8 10 V140"/><path class="thin" d="M390.8 10 V140"/><circle class="dot" cx="195.0" cy="75.0" r="2.2"/><circle class="dot" cx="151.0" cy="26.6" r="2.2"/><circle class="dot" cx="151.0" cy="123.4" r="2.2"/><circle class="dot" cx="239.0" cy="26.6" r="2.2"/><circle class="dot" cx="239.0" cy="123.4" r="2.2"/><circle cx="43.2" cy="26.6" r="33.0"/><circle class="dot" cx="43.2" cy="26.6" r="2.2"/><circle cx="43.2" cy="123.4" r="33.0"/><circle class="dot" cx="43.2" cy="123.4" r="2.2"/><circle cx="346.8" cy="26.6" r="33.0"/><circle class="dot" cx="346.8" cy="26.6" r="2.2"/><circle cx="346.8" cy="123.4" r="33.0"/><circle class="dot" cx="346.8" cy="123.4" r="2.2"/><path d="M-0.8 66.2 h9.9 a13.2 13.2 0 0 1 0 17.6 h-9.9"/><path d="M390.8 66.2 h-9.9 a13.2 13.2 0 0 0 0 17.6 h9.9"/></g>
+        <g class="rk-blue"><path class="ln" d="M140.0 10 V140"/><path class="ln" d="M250.0 10 V140"/><circle cx="195.0" cy="75.0" r="33.0"/></g>
+      </svg>
+      <svg class="hero-art art-wide sport-nhl" viewBox="0 0 880 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g class="rk-red"><path class="ln" d="M440.0 10 V140"/><path class="thin" d="M208.6 10 V140"/><path class="thin" d="M671.4 10 V140"/><circle class="dot" cx="440.0" cy="75.0" r="2.6"/><circle class="dot" cx="388.0" cy="17.8" r="2.6"/><circle class="dot" cx="388.0" cy="132.2" r="2.6"/><circle class="dot" cx="492.0" cy="17.8" r="2.6"/><circle class="dot" cx="492.0" cy="132.2" r="2.6"/><circle cx="260.6" cy="17.8" r="39.0"/><circle class="dot" cx="260.6" cy="17.8" r="2.6"/><circle cx="260.6" cy="132.2" r="39.0"/><circle class="dot" cx="260.6" cy="132.2" r="2.6"/><circle cx="619.4" cy="17.8" r="39.0"/><circle class="dot" cx="619.4" cy="17.8" r="2.6"/><circle cx="619.4" cy="132.2" r="39.0"/><circle class="dot" cx="619.4" cy="132.2" r="2.6"/><path d="M208.6 64.6 h11.7 a15.6 15.6 0 0 1 0 20.8 h-11.7"/><path d="M671.4 64.6 h-11.7 a15.6 15.6 0 0 0 0 20.8 h11.7"/></g>
+        <g class="rk-blue"><path class="ln" d="M375.0 10 V140"/><path class="ln" d="M505.0 10 V140"/><circle cx="440.0" cy="75.0" r="39.0"/></g>
+      </svg>
+      <!-- Diamond (MLB) -->
+      <svg class="hero-art art-field sport-mlb" viewBox="0 0 390 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g class="bb-dirt"><circle cx="252.3" cy="117.7" r="11.7"/><circle cx="195.0" cy="60.4" r="11.7"/><circle cx="137.7" cy="117.7" r="11.7"/><circle cx="195.0" cy="120.5" r="8.1"/><path d="M276.2 93.8 L274.1 88.1 L271.6 82.5 L268.6 77.1 L265.3 72.0 L261.7 67.0 L257.7 62.4 L253.4 58.1 L248.8 54.1 L243.9 50.4 L238.7 47.1 L233.4 44.1 L227.8 41.6 L222.1 39.4 L216.2 37.7 L210.2 36.4 L204.2 35.5 L198.1 35.1 L191.9 35.1 L185.8 35.5 L179.8 36.4 L173.8 37.7 L167.9 39.4 L162.2 41.6 L156.6 44.1 L151.3 47.1 L146.1 50.4 L141.2 54.1 L136.6 58.1 L132.3 62.4 L128.3 67.0 L124.7 72.0 L121.4 77.1 L118.4 82.5 L115.9 88.1 L113.8 93.8"/><path d="M405.0 -35.0 L389.5 -49.5 L373.0 -62.8 L355.6 -74.9 L337.3 -85.7 L318.4 -95.2 L298.8 -103.3 L278.7 -110.0 L258.1 -115.2 L237.3 -119.0 L216.2 -121.2 L195.0 -122.0 L173.8 -121.2 L152.7 -119.0 L131.9 -115.2 L111.3 -110.0 L91.2 -103.3 L71.6 -95.2 L52.7 -85.7 L34.4 -74.9 L17.0 -62.8 L0.5 -49.5 L-15.0 -35.0"/><circle cx="195.0" cy="175.0" r="11.7"/></g>
+  <g class="bb-chalk"><path class="ln" d="M-72.3 -92.3 L195.0 175.0 L462.3 -92.3"/><path d="M252.3 117.7 L195.0 60.4 L137.7 117.7"/><rect class="base" x="248.3" y="113.7" width="8.0" height="8.0" transform="rotate(45 252.3 117.7)"/><rect class="base" x="191.0" y="56.4" width="8.0" height="8.0" transform="rotate(45 195.0 60.4)"/><rect class="base" x="133.7" y="113.7" width="8.0" height="8.0" transform="rotate(45 137.7 117.7)"/><path class="base" d="M190.5 170.5 h9.0 v4.5 l-4.5 4.5 l-4.5 -4.5 z"/></g>
+</svg>
+      <svg class="hero-art art-wide sport-mlb" viewBox="0 0 880 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g class="bb-dirt"><circle cx="487.7" cy="132.3" r="9.8"/><circle cx="440.0" cy="84.5" r="9.8"/><circle cx="392.3" cy="132.3" r="9.8"/><circle cx="440.0" cy="134.6" r="6.8"/><path d="M507.7 112.3 L505.9 107.5 L503.8 102.9 L501.4 98.4 L498.6 94.1 L495.6 90.0 L492.2 86.2 L488.6 82.6 L484.8 79.2 L480.7 76.2 L476.4 73.4 L472.0 70.9 L467.3 68.8 L462.6 67.0 L457.7 65.6 L452.7 64.5 L447.6 63.8 L442.5 63.4 L437.5 63.4 L432.4 63.8 L427.3 64.5 L422.3 65.6 L417.4 67.0 L412.7 68.8 L408.0 70.9 L403.6 73.4 L399.3 76.2 L395.2 79.2 L391.4 82.6 L387.8 86.2 L384.4 90.0 L381.4 94.1 L378.6 98.4 L376.2 102.9 L374.1 107.5 L372.3 112.3"/><path d="M615.0 5.0 L602.1 -7.0 L588.3 -18.1 L573.8 -28.2 L558.6 -37.2 L542.8 -45.1 L526.5 -51.9 L509.7 -57.5 L492.6 -61.8 L475.2 -65.0 L457.7 -66.9 L440.0 -67.5 L422.3 -66.9 L404.8 -65.0 L387.4 -61.8 L370.3 -57.5 L353.5 -51.9 L337.2 -45.1 L321.4 -37.2 L306.2 -28.2 L291.7 -18.1 L277.9 -7.0 L265.0 5.0"/><circle cx="440.0" cy="180.0" r="9.8"/></g>
+  <g class="bb-chalk"><path class="ln" d="M217.3 -42.7 L440.0 180.0 L662.7 -42.7"/><path d="M487.7 132.3 L440.0 84.5 L392.3 132.3"/><rect class="base" x="484.3" y="128.9" width="6.8" height="6.8" transform="rotate(45 487.7 132.3)"/><rect class="base" x="436.6" y="81.1" width="6.8" height="6.8" transform="rotate(45 440.0 84.5)"/><rect class="base" x="388.9" y="128.9" width="6.8" height="6.8" transform="rotate(45 392.3 132.3)"/><path class="base" d="M436.3 176.3 h7.4 v3.7 l-3.7 3.7 l-3.7 -3.7 z"/></g>
+</svg>
+      <div class="eyebrow league">NFL</div>
+      <h1 class="pool-name">Playoff Pick'em</h1>
+    </header>
+
+    <div class="cols"><div class="side">
+    <div class="fields">
+      <div><label for="name">Display Name <span class="hint"><span class="sep">· </span>for Standings, nicknames welcome.</span></label>
+        <input id="name" autocomplete="name" maxlength="80"></div>
+      <div><label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" inputmode="email" maxlength="120" placeholder="you@example.com"></div>
+    </div>
+
+    <details class="rules" open>
+      <summary><span>How it works <span class="pill">$<span class="fee"></span> entry</span></span><span class="chev">▼</span></summary>
+      <div class="rules-body">
+        <p><strong>There are <span class="n"></span> playoff teams.</strong></p>
+        <p>Assign each team a value between 1–<span class="n"></span>.</p>
+        <p>Every team win earns you the points assigned to that team.</p>
+        <p class="sport-nfl">A Super Bowl win is worth <span class="mult"></span>x points.</p>
+        <p class="sport-nhl">Stanley Cup Final wins are worth <span class="mult"></span>x points.</p>
+        <p class="sport-mlb">World Series wins are worth <span class="mult"></span>x points.</p>
+        <p><strong>Most points wins.</strong></p>
+        <hr>
+        <p>Entry cost is <strong>$<span class="fee"></span></strong> to be paid via Venmo
+          <a class="venmo-link" target="_blank" rel="noopener"><strong>@<span class="venmo"></span></strong></a></p>
+        <p>Entries must be submitted before <span class="sport-nfl">first kickoff</span><span class="sport-nhl">the first puck drop</span><span class="sport-mlb">the first pitch</span>.</p>
+        <p>Multiple entries allowed.</p>
+        <p class="ex sport-nfl"><strong>Example:</strong> If you assign Buffalo <span class="n"></span> points, you earn
+          <span class="n"></span> points for every Bills win + <span class="n15"></span> points if they win the
+          Super Bowl. Losses and bye weeks score no points.</p>
+        <p class="ex sport-nhl"><strong>Example:</strong> If you assign Buffalo <span class="n"></span> points, you earn
+          <span class="n"></span> points for every Sabres win + <span class="n15"></span> points for every
+          Stanley Cup Final win. Losses score no points.</p>
+        <p class="ex sport-mlb"><strong>Example:</strong> If you assign Baltimore <span class="n"></span> points, you earn
+          <span class="n"></span> points for every Orioles win + <span class="n15"></span> points for every
+          World Series win. Losses and byes score no points.</p>
+      </div>
+    </details>
+    <div class="bar" id="bar">
+      <div class="in">
+        <div class="msg" id="msg"></div>
+        <button class="btn btn-primary" id="review" type="button">Review picks</button>
+      </div>
+    </div>
+    </div><div class="main">
+    <div class="legend"><span>▲ Most confident</span><span id="howTo">Drag ≡ or tap arrows</span></div>
+    <ol id="list"></ol>
+    </div></div>
+  </div>
+
+  <div id="doneView" class="done" hidden>
+    <div class="check">✓</div>
+    <div class="eyebrow" id="entryLabel">Entry received</div>
+    <h2>You're in!</h2>
+    <p class="sub" id="doneMsg"></p>
+
+    <p class="pay-label">Complete your entry with <strong>$<span class="fee"></span></strong>:</p>
+    <a class="btn btn-venmo pay" id="venmoBtn" target="_blank" rel="noopener">Pay @<span class="venmo"></span> with Venmo</a>
+
+    <div class="section-label">Your picks</div>
+    <ol class="summary" id="doneSummary"></ol>
+    <button class="btn btn-ghost" id="again" type="button">Submit another entry</button>
+    <a class="btn btn-primary standings-link" id="standingsLink" target="_top" hidden>See the standings →</a>
+  </div>
+
+  <div id="closedView" class="closed" hidden>Submissions are closed.</div>
+</div>
+
+<div class="sheet-bg" id="sheetBg" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grab"></div>
+    <h3 id="sheetTitle">Review your picks</h3>
+    <p class="who" id="who"></p>
+    <ol class="summary" id="reviewSummary"></ol>
+    <div class="msg" id="sheetMsg"></div>
+    <button class="btn btn-primary" id="submit" type="button">Submit entry</button>
+    <button class="btn btn-ghost" id="back" type="button">Go back and edit</button>
+  </div>
+</div>
+
+<script>
+PICKEM.load('boot', function (boot, mode) {
+  // ---------- Boot data (from Apps Script, or demo data for previewing) ----------
+  var demo = mode === 'demo';
+  if (demo) {
+    boot = { poolName: "Playoff Pick'em", league: 'NFL', fee: 20, venmo: 'Melissa-Fecher', emailOn: true,
+      closed: false, deadline: null, resultsUrl: PICKEM.isStatic ? 'results.html' : 'Results.html', teams: [] };
+    ['AFC', 'NFC'].forEach(function (c) {
+      for (var s = 1; s <= 7; s++) boot.teams.push({ name: c + ' ' + s + ' Seed', conf: c, seed: String(s) });
+    });
+  }
+  // On GitHub Pages the standings link stays on the same site.
+  if (mode === 'static') boot.resultsUrl = 'results.html?pool=' + encodeURIComponent(PICKEM.pool);
+  var N = boot.teams.length;
+  var byName = {};
+  boot.teams.forEach(function (t) { byName[t.name] = t; });
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // Desktop: rules open by default (they fill the left column) and mouse wording.
+  var desk = window.matchMedia('(min-width: 960px)');
+  if (desk.matches) {
+    document.querySelector('details.rules').open = true;
+    $('howTo').textContent = 'Drag ≡ or click arrows';
+  }
+  // Desktop: the Review button goes under the rankings; on phones it stays in the bottom bar.
+  var barHome = $('bar').parentNode, barNext = $('bar').nextSibling;
+  function placeBar() {
+    if (desk.matches) document.querySelector('.main').appendChild($('bar'));
+    else barHome.insertBefore($('bar'), barNext);
+  }
+  placeBar();
+  if (desk.addEventListener) desk.addEventListener('change', placeBar);
+  var fill = function (cls, val) {
+    Array.prototype.forEach.call(document.querySelectorAll('.' + cls), function (el) { el.textContent = val; });
+  };
+  var list = $('list'), msg = $('msg'), submitBtn = $('submit');
+  var STORE = 'pickem-draft:' + boot.poolName + ':' + boot.teams.map(function (t) { return t.name; }).join('|');
+
+  $('demoNote').hidden = !demo;
+  var fullTitle = ((boot.league || '') + ' ' + boot.poolName).trim();   // "NFL Playoff Pick'em"
+  document.title = fullTitle;
+  fill('league', boot.league || '');
+  fill('pool-name', boot.poolName);
+  fill('n', N);
+  var mult = boot.finalMultiplier || 1.5;
+  fill('mult', mult);
+  fill('n15', +(N * mult).toFixed(1));
+  fill('fee', boot.fee);
+  fill('venmo', boot.venmo);
+  document.querySelector('.venmo-link').href = 'https://venmo.com/u/' + encodeURIComponent(boot.venmo);
+
+  if (boot.closed) {
+    $('formView').hidden = true; $('bar').hidden = true; $('closedView').hidden = false;
+    return;
+  }
+
+  // ---------- Render ----------
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function shade(pts) { return (pts - 1) / Math.max(N - 1, 1); }
+
+  var grip = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="6" width="16" height="2.2" rx="1"/>' +
+    '<rect x="4" y="11" width="16" height="2.2" rx="1"/><rect x="4" y="16" width="16" height="2.2" rx="1"/></svg>';
+
+  // AFC / Eastern / NL in red, NFC / Western / AL in blue. "Eastern" and "Western" show as EAST and WEST.
+  // Seed column: a number shows as "1 Seed"; text (e.g. "Atlantic 1", "Wild Card 2") shows as written
+  function seedText(s) { s = String(s == null ? '' : s).trim(); return /^\d+$/.test(s) ? s + ' Seed' : s; }
+  function confTag(conf) {
+    var c = String(conf).trim(), k = c.toLowerCase(), label = c.toUpperCase(), color = '';
+    if (k === 'afc' || k.indexOf('east') === 0) { color = 'red'; if (k !== 'afc') label = 'EAST'; }
+    else if (k === 'nfc' || k.indexOf('west') === 0) { color = 'blue'; if (k !== 'nfc') label = 'WEST'; }
+    else if (k === 'al' || k.indexOf('american') === 0) { color = 'blue'; label = 'AL'; }
+    else if (k === 'nl' || k.indexOf('national') === 0) { color = 'red'; label = 'NL'; }
+    return '<span class="tag ' + color + '">' + esc(label) + '</span>';
+  }
+
+  function makeItem(t) {
+    var li = document.createElement('li');
+    li.className = 'item';
+    li.dataset.team = t.name;
+    var meta = t.conf ? confTag(t.conf) + (t.seed ? ' · ' + esc(seedText(t.seed)) : '') : '';
+    li.innerHTML =
+      '<div class="pts"></div>' +
+      '<div class="team"><div class="nm">' + esc(t.name) + '</div><div class="meta">' + meta + '</div></div>' +
+      '<div class="arrows"><button type="button" class="up" aria-label="Move up">▲</button>' +
+      '<button type="button" class="down" aria-label="Move down">▼</button></div>' +
+      '<div class="handle" aria-label="Drag to reorder">' + grip + '</div>';
+    return li;
+  }
+
+  function currentOrder() {
+    return Array.prototype.map.call(list.querySelectorAll('.item'), function (li) { return li.dataset.team; });
+  }
+
+  // Updates point badges. During a drag, the placeholder stands in for the dragged row.
+  function renumber() {
+    var i = 0;
+    Array.prototype.forEach.call(list.children, function (el) {
+      if (el.classList.contains('dragging')) return;          // counted at the placeholder's spot
+      var item = el.classList.contains('placeholder') ? drag.item : el;
+      var pts = N - i, t = shade(pts);
+      var badge = item.querySelector('.pts');
+      badge.textContent = pts;
+      badge.style.setProperty('--t', t.toFixed(3));
+      badge.classList.toggle('low', t < 0.4);
+      item.querySelector('.up').disabled = i === 0;
+      item.querySelector('.down').disabled = i === N - 1;
+      item.setAttribute('aria-label', item.dataset.team + ', ' + pts + ' points');
+      i++;
+    });
+  }
+
+  // Two-column list, read down the left column then the right: 14..8 | 7..1
+  function summaryHtml(ranking) {
+    var half = Math.ceil(ranking.length / 2), cells = [];
+    for (var r = 0; r < half; r++) {
+      [r, r + half].forEach(function (i) {
+        if (i >= ranking.length) { cells.push('<li style="visibility:hidden"></li>'); return; }
+        var pts = N - i, t = shade(pts);
+        cells.push('<li><b style="--t:' + t.toFixed(3) + '"' + (t < 0.4 ? ' class="low"' : '') + '>' + pts +
+          '</b><span>' + esc(ranking[i]) + '</span></li>');
+      });
+    }
+    return cells.join('');
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({
+        order: currentOrder(), name: $('name').value, email: $('email').value }));
+    } catch (e) {}
+  }
+
+  // Initial order: saved draft if it matches the current team list, else sheet order.
+  var order = boot.teams.map(function (t) { return t.name; });
+  try {
+    var draft = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (draft) {
+      if (draft.order && draft.order.length === N && draft.order.every(function (n) { return byName[n]; }) &&
+          new Set(draft.order).size === N) order = draft.order;
+      $('name').value = draft.name || '';
+      $('email').value = draft.email || '';
+    }
+  } catch (e) {}
+  order.forEach(function (n) { list.appendChild(makeItem(byName[n])); });
+  renumber();
+  $('name').addEventListener('input', save);
+  $('email').addEventListener('input', save);
+
+  // ---------- Arrow buttons ----------
+  // Acts on pointerup (mobile browsers can swallow the "click" right after a drag);
+  // "click" still covers keyboard use.
+  var pressed = null, handledAt = 0;
+  list.addEventListener('pointerdown', function (e) { pressed = e.target.closest('.arrows button'); });
+  list.addEventListener('pointerup', function (e) {
+    var btn = e.target.closest('.arrows button');
+    if (btn && btn === pressed && !btn.disabled) { handledAt = Date.now(); moveBy(btn); }
+    pressed = null;
+  });
+  list.addEventListener('click', function (e) {
+    var btn = e.target.closest('.arrows button'); if (!btn) return;
+    if (Date.now() - handledAt < 700) return;
+    moveBy(btn);
+  });
+  function moveBy(btn) {
+    var li = btn.closest('.item');
+    if (btn.classList.contains('up') && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
+    if (btn.classList.contains('down') && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
+    renumber(); save();
+    flash(li);
+  }
+  function flash(li) {
+    if (!li.animate) return;
+    var c = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    li.animate([{ boxShadow: '0 0 0 2px ' + c }, { boxShadow: '0 0 0 2px transparent' }], { duration: 450 });
+  }
+
+  // ---------- Drag (pointer events: works for touch, mouse and pen) ----------
+  var drag = null;
+
+  list.addEventListener('pointerdown', function (e) {
+    var handle = e.target.closest('.handle');
+    if (!handle || drag) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    var item = handle.closest('.item');
+    var r = item.getBoundingClientRect();
+    var ph = document.createElement('li');
+    ph.className = 'placeholder';
+    ph.style.height = r.height + 'px';
+    list.insertBefore(ph, item);
+
+    item.classList.add('dragging');
+    item.style.width = r.width + 'px';
+    item.style.left = r.left + 'px';
+    item.style.top = r.top + 'px';
+
+    drag = { item: item, ph: ph, handle: handle, id: e.pointerId, dy: e.clientY - r.top, y: e.clientY, raf: 0 };
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    if (navigator.vibrate) navigator.vibrate(10);
+    renumber();
+    drag.raf = requestAnimationFrame(tick);
+  });
+
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    drag.y = e.clientY;
+    position();
+  }, { passive: false });
+
+  function position() {
+    drag.item.style.top = (drag.y - drag.dy) + 'px';
+    // Put the placeholder before the first row whose middle is below the finger.
+    var rows = list.querySelectorAll('.item:not(.dragging)');
+    var before = null;
+    for (var i = 0; i < rows.length; i++) {
+      var b = rows[i].getBoundingClientRect();
+      if (drag.y < b.top + b.height / 2) { before = rows[i]; break; }
+    }
+    if (before) { if (drag.ph.nextElementSibling !== before) list.insertBefore(drag.ph, before); }
+    else if (list.lastElementChild !== drag.ph) list.appendChild(drag.ph);
+    renumber();
+  }
+
+  // Auto-scroll when the finger is near the top or bottom edge.
+  function tick() {
+    if (!drag) return;
+    // The Review bar is pinned to the bottom of the screen (phone and desktop) and covers the list.
+    var bar = $('bar'), barH = /fixed|sticky/.test(getComputedStyle(bar).position) ? bar.offsetHeight : 0;
+    var edge = 80, bottom = window.innerHeight - barH;
+    var speed = 0;
+    if (drag.y < edge) speed = -Math.ceil((edge - drag.y) / 6);
+    else if (drag.y > bottom - edge) speed = Math.ceil((drag.y - (bottom - edge)) / 6);
+    if (speed) { window.scrollBy(0, speed); position(); }
+    drag.raf = requestAnimationFrame(tick);
+  }
+
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    cancelAnimationFrame(drag.raf);
+    var item = drag.item;
+    list.insertBefore(item, drag.ph);
+    drag.ph.remove();
+    item.classList.remove('dragging');
+    item.style.width = item.style.left = item.style.top = '';
+    drag = null;
+    renumber(); save(); flash(item);
+  }
+  document.addEventListener('pointerup', endDrag);
+  document.addEventListener('pointercancel', endDrag);
+
+  // ---------- Review, then submit ----------
+  var payload = null;
+
+  $('review').addEventListener('click', function () {
+    msg.textContent = '';
+    payload = { name: $('name').value.trim(), email: $('email').value.trim(), ranking: currentOrder() };
+    if (!payload.name) { msg.textContent = 'Please enter a display name.'; $('name').focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) {
+      msg.textContent = 'Please enter a valid email.'; $('email').focus(); return; }
+    $('who').textContent = payload.name + ' · ' + payload.email;
+    $('reviewSummary').innerHTML = summaryHtml(payload.ranking);
+    $('sheetMsg').textContent = '';
+    $('sheetBg').hidden = false;
+    document.body.style.overflow = 'hidden';
+  });
+
+  function closeSheet() { $('sheetBg').hidden = true; document.body.style.overflow = ''; }
+  $('back').addEventListener('click', closeSheet);
+  $('sheetBg').addEventListener('click', function (e) { if (e.target === this && !submitBtn.disabled) closeSheet(); });
+
+  submitBtn.addEventListener('click', function () {
+    submitBtn.disabled = true; $('back').disabled = true;
+    submitBtn.textContent = 'Submitting…';
+    var reset = function () {
+      submitBtn.disabled = false; $('back').disabled = false; submitBtn.textContent = 'Submit entry';
+    };
+    var ok = function (res) { reset(); closeSheet(); showDone(payload, res || {}); };
+    var fail = function (err) {
+      reset();
+      var m = String((err && err.message) || 'Something went wrong. Please try again.').replace(/^(Error|Exception):\s*/, '');
+      if (/already entered as/.test(m)) {
+        // Display name taken: back to the form with the name field ready to change (picks are kept).
+        closeSheet(); msg.textContent = m; $('name').focus(); $('name').select();
+        return;
+      }
+      $('sheetMsg').textContent = m;
+    };
+    if (demo) { setTimeout(function () { ok({ entryNumber: 1, emailed: true }); }, 500); return; }
+    if (mode === 'static') {
+      PICKEM.post({ action: 'submit', entry: payload })
+        .then(function (res) { if (res && res.error) fail({ message: res.error }); else ok(res); })
+        .catch(function () { fail({ message: "Couldn't reach the pool. Check your connection and try again." }); });
+      return;
+    }
+    google.script.run.withSuccessHandler(ok).withFailureHandler(fail).submitPicks(payload);
+  });
+
+  // Keep in sync with venmoNote_() in Code.gs
+  function venmoNote(name, entryNo) { return fullTitle + ': ' + name + ' (entry #' + entryNo + ')'; }
+
+  // On phones, open the Venmo app directly. Going through venmo.com turns the note's spaces into "+".
+  var isPhone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+  function venmoUrl(note) {
+    var q = 'txn=pay&audience=private' +
+      '&recipients=' + encodeURIComponent(boot.venmo) +
+      '&amount=' + encodeURIComponent(boot.fee) +
+      '&note=' + encodeURIComponent(note);
+    return isPhone ? 'venmo://paycharge?' + q : 'https://venmo.com/?' + q;
+  }
+
+  function showDone(p, res) {
+    var entryNo = res.entryNumber || 1;
+    $('formView').hidden = true; $('bar').hidden = true;
+    $('doneView').hidden = false;
+    $('entryLabel').textContent = 'Entry #' + entryNo + ' received';
+    $('doneMsg').textContent = 'Your picks are locked in.' +
+      (res.emailed ? ' A confirmation email is on its way to ' + p.email + '.' :
+       boot.emailOn ? " We couldn't send your confirmation email, but your entry is saved." : '');
+    $('venmoBtn').href = venmoUrl(venmoNote(p.name, entryNo));
+    $('venmoBtn').target = isPhone ? '_top' : '_blank';
+    $('doneSummary').innerHTML = summaryHtml(p.ranking);
+    if (boot.resultsUrl) { $('standingsLink').href = boot.resultsUrl; $('standingsLink').hidden = false; }
+    window.scrollTo(0, 0);
+  }
+
+  $('again').addEventListener('click', function () {
+    $('doneView').hidden = true; $('formView').hidden = false; $('bar').hidden = false;
+    window.scrollTo(0, 0);
+  });
+});
+</script>
+</body>
+</html>

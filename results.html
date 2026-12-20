@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NFL Playoff Pick'em standings</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ===== Theme: Lime. All colors live here. ===== */
+  :root {
+    --display: "Barlow Condensed", Impact, sans-serif;
+    --bg: #0b0d10;
+    --glow: rgba(155,225,93,.08);
+    --hero: linear-gradient(160deg, #1d2a16 0%, #0b0d10 85%);
+    --stripe: rgba(155,225,93,.30);   /* header art color */
+    --surface: rgba(255,255,255,.05); --surface-solid: #181b1f; --line: rgba(255,255,255,.09);
+    --shadow: none;
+    --text: #f2f5f3; --muted: #949a96; --soft-text: #ccd4cf;
+    --accent: #9be15d; --accent-2: #5fd07a; --accent-ink: #0b1406; --accent-text: #a6e86c;
+    --accent-soft: rgba(155,225,93,.11);
+    --afc: #ff6b7a; --afc-soft: rgba(255,107,122,.14);
+    --nfc: #5aa9ff; --nfc-soft: rgba(90,169,255,.15);
+    --hi: #9be15d; --lo: #1f2326;          /* point badge: top pick -> bottom pick */
+    --pts-ink: #08140a; --pts-ink-low: #ccd4cf;
+    --err: #fda4af;
+    --overlay: rgba(4,7,12,.6);
+    --venmo: #008cff; --venmo-ink: #fff;
+  }
+  /* ===== Theme: Ice (NHL). Same layout, icy blue in place of lime. ===== */
+  html.nhl {
+    --bg: #090c11;
+    --glow: rgba(110,215,255,.12);
+    --hero: linear-gradient(160deg, #0f2740 0%, #090c11 85%);
+    --stripe: rgba(130,215,255,.32);
+    --accent: #7ddcff; --accent-2: #45a6ff; --accent-ink: #03101b; --accent-text: #8ee4ff;
+    --accent-soft: rgba(125,220,255,.12);
+    --hi: #7ddcff; --lo: #1e232a;
+    --pts-ink: #04111c;
+  }
+  /* ===== Theme: Orange (MLB) ===== */
+  html.mlb {
+    --bg: #0d0b0a;
+    --glow: rgba(255,110,20,.14);
+    --hero: linear-gradient(160deg, #3d1a05 0%, #0d0b0a 85%);
+    --stripe: rgba(255,120,40,.36);
+    --accent: #ff7a1a; --accent-2: #ff5200; --accent-ink: #170600; --accent-text: #ff8f3d;
+    --accent-soft: rgba(255,122,26,.13);
+    --hi: #ff7a1a; --lo: #26201c;
+    --pts-ink: #170600;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; min-height: 100vh; color: var(--text);
+    font: 16px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    background: radial-gradient(100% 45% at 50% -10%, var(--glow), transparent 70%), var(--bg); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 120px; }
+  .eyebrow { font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--accent-text); margin-top: 6px; }
+  h1, h2, h3 { font-family: var(--display); font-weight: 800; text-transform: uppercase;
+    letter-spacing: .005em; line-height: .95; }
+  h1 { font-size: 3rem; margin: 6px 0 10px; }
+  /* Header band */
+  [hidden] { display: none !important; }   /* hidden always wins, even over the desktop grid layouts */
+  .hero { position: relative; overflow: hidden; margin: -20px -16px 18px; padding: 18px 16px 50px;
+    background: var(--hero); }
+  /* Header art: yard lines in broadcast perspective */
+  .hero-art { position: absolute; pointer-events: none; color: var(--stripe);
+    fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+  .art-field { left: -35%; width: 170%; bottom: -10px; height: 190%; stroke-width: 1.6;
+    transform-origin: 50% 100%; transform: perspective(260px) rotateX(58deg);
+    -webkit-mask-image: linear-gradient(180deg, transparent 5%, #000 70%);
+            mask-image: linear-gradient(180deg, transparent 5%, #000 70%); }
+  .art-field text { fill: currentColor; stroke: none; font: 700 24px var(--display); }
+  .hero > *:not(.hero-art) { position: relative; z-index: 1; }
+  .hero h1 { margin: 2px 0 0; font-size: 2.6rem; }
+  .hero .eyebrow { margin-top: 0; }
+  .sub { color: var(--muted); font-size: .95rem; margin: 0 0 14px; }
+
+
+  /* Tabs */
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin-bottom: 16px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    position: sticky; top: 8px; z-index: 10; backdrop-filter: blur(12px); }
+  .tabs button { font: 600 .9rem Inter, sans-serif; color: var(--muted); background: none; border: 0;
+    border-radius: 10px; padding: 10px 4px; cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+  .panel[hidden] { display: none; }
+  .note { background: var(--accent-soft); color: var(--soft-text); border-radius: 12px; padding: 12px 14px;
+    font-size: .9rem; margin-bottom: 14px; }
+  .note strong { color: var(--text); }
+  .updated { color: var(--muted); font-size: .78rem; text-align: center; margin-top: 18px; }
+  .section-label { font-size: .72rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin: 18px 0 8px; }
+  .section-label:first-child { margin-top: 0; }
+
+  /* Standings */
+  .board { list-style: none; margin: 0; padding: 0; }
+  .row { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
+  .row > button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px;
+    padding: 10px 14px 10px 10px; cursor: pointer; }
+  .rank { flex: 0 0 40px; height: 40px; border-radius: 10px; display: grid; place-items: center;
+    font: 800 1.3rem var(--display); background: var(--lo); color: var(--soft-text); }
+  .row.lead .rank { background: var(--accent); color: var(--accent-ink); }
+  .who { flex: 1; min-width: 0; }
+  .who .nm, .who .meta { display: block; }
+  .who .nm { font: 700 1.2rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who .meta { font-size: .75rem; color: var(--muted); }
+  .total { font: 800 1.7rem/1 var(--display); text-align: right; }
+  .total small { display: block; font: 500 .65rem Inter, sans-serif; color: var(--muted); letter-spacing: .06em;
+    text-transform: uppercase; margin-top: 2px; }
+  .row .chev { color: var(--muted); font-size: .7rem; transition: transform .2s; margin-left: 2px; }
+  .row.open .chev { transform: rotate(180deg); }
+  .detail { display: none; padding: 0 12px 12px; }
+  .row.open .detail { display: block; }
+  .chips { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .chips li { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.03);
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; font-size: .84rem; min-width: 0; }
+  .chips li .p { flex: 0 0 26px; height: 26px; border-radius: 7px; display: grid; place-items: center;
+    font: 800 .95rem var(--display); background: var(--lo); color: var(--soft-text); }
+  .chips li .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chips li .e { font: 700 .95rem var(--display); color: var(--accent-text); }
+  .chips li.out { opacity: .45; }
+  .chips li.out .t { text-decoration: line-through; }
+  .chips li.scored .p { background: var(--accent); color: var(--accent-ink); }
+
+  /* Team wins */
+  .conf { display: flex; align-items: center; gap: 8px; }
+  .tag { font-weight: 600; font-size: .66rem; letter-spacing: .06em; padding: 2px 7px; border-radius: 999px; }
+  .tag.red { color: var(--afc); background: var(--afc-soft); }
+  .tag.blue { color: var(--nfc); background: var(--nfc-soft); }
+  .teams { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .team { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 14px; }
+  .team .tn { flex: 1; min-width: 0; font: 700 1.2rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .01em; }
+  .team .tmeta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 3px;
+    font: 500 .72rem Inter, sans-serif; text-transform: none; letter-spacing: 0; color: var(--muted); }
+  .team .status { font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .pips { display: flex; gap: 4px; margin-top: 6px; }
+  .pip { font: 600 .62rem/1 Inter, sans-serif; letter-spacing: .04em; padding: 4px 6px; border-radius: 6px;
+    color: var(--muted); border: 1px solid var(--line); }
+  .pip.won { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+  .team .status.champ { color: var(--accent-text); }
+  .team .w { flex: 0 0 auto; min-width: 44px; text-align: right; font: 800 1.6rem/1 var(--display); color: var(--accent-text); }
+  .team .w small { display: block; font: 500 .62rem Inter, sans-serif; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .team.out { opacity: .45; }
+  .team.out .w { color: var(--soft-text); }
+  .team.champ { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* All picks grid */
+  .grid-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+    -webkit-overflow-scrolling: touch; }
+  table.grid { border-collapse: separate; border-spacing: 0; font-size: .85rem; min-width: 100%; }
+  .grid th, .grid td { padding: 7px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .grid thead th { vertical-align: bottom; font-weight: 600; color: var(--soft-text); }
+  .grid thead th.team-h span { writing-mode: vertical-rl; transform: rotate(180deg); display: inline-block;
+    font: 700 .9rem var(--display); text-transform: uppercase; letter-spacing: .02em; max-height: 120px; }
+  .grid thead tr.wins th { font: 800 1rem var(--display); color: var(--accent-text); border-bottom: 2px solid var(--line); }
+  .grid thead tr.wins th.lbl { font: 600 .7rem Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .grid th.out span, .grid tr.wins th.out { opacity: .4; }
+  .grid .sticky { position: sticky; left: 0; z-index: 1; background: var(--surface-solid); text-align: left;
+    max-width: 130px; overflow: hidden; text-overflow: ellipsis; padding-left: 10px; }
+  .grid td.tot { font: 800 1.05rem var(--display); color: var(--text); }
+  .grid td.v { color: var(--muted); }
+  .grid td.v.scored { color: var(--accent-ink); background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
+  .grid td.v.out { opacity: .35; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: .75rem; color: var(--muted); margin: 10px 2px 0; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  .cta { display: block; text-align: center; text-decoration: none; font: 700 1rem Inter, sans-serif;
+    letter-spacing: .05em; text-transform: uppercase; padding: 15px; border-radius: 12px; margin-bottom: 16px;
+    background: linear-gradient(100deg, var(--accent), var(--accent-2)); color: var(--accent-ink); }
+  .cta[hidden] { display: none; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .demo { background: #3a2a00; color: #ffe39a; font-size: .8rem; padding: 6px 10px; border-radius: 8px; margin-bottom: 10px; }
+  /* Sport switch: <html> gets the sport's class (nfl, nhl or mlb); other sports' art and wording are hidden */
+  html:not(.nfl) .sport-nfl, html:not(.nhl) .sport-nhl, html:not(.mlb) .sport-mlb { display: none !important; }
+  .bb-dirt { color: var(--stripe); }
+  .bb-chalk { color: rgba(255, 240, 225, .42); }
+  .bb-chalk .base { fill: rgba(255, 245, 235, .75); stroke: none; }
+  /* Diamond: broadcast-style tilt, set off to the right so it bleeds off the edge and clears the title */
+  .art-field.sport-mlb, .art-wide.sport-mlb { overflow: visible; }
+  .art-field.sport-mlb { transform: perspective(400px) rotateX(30deg); left: -5%; }
+  .art-wide.sport-mlb { transform: perspective(700px) rotateX(30deg); left: 22%; }
+  .rk-red { color: rgba(255, 107, 122, .34); }
+  .rk-blue { color: rgba(90, 169, 255, .36); }
+  .hero-art .ln { stroke-width: 3; }
+  .art-wide.sport-nhl { overflow: visible; }
+  .art-wide .ln { stroke-width: 2.2; }
+  .hero-art .thin { stroke-width: 1.2; }
+  .hero-art .dot { fill: currentColor; stroke: none; }
+
+  .art-wide { display: none; }
+
+  /* ---------- Desktop (wide screens only; phones never see these rules) ---------- */
+  @media (min-width: 960px) {
+    body { overflow-x: hidden; }
+    .wrap { max-width: 1120px; padding: 0 32px 64px; }
+    .hero { margin: 0 calc(50% - 50vw) 36px; padding: 64px max(32px, calc(50vw - 528px)) 110px; }
+    .art-field { display: none; }
+    .art-wide { display: block; left: -8%; width: 116%; bottom: -10px; height: 260%; stroke-width: 1.4;
+      transform-origin: 50% 100%; transform: perspective(420px) rotateX(60deg);
+      -webkit-mask-image: linear-gradient(180deg, transparent 8%, #000 72%);
+              mask-image: linear-gradient(180deg, transparent 8%, #000 72%); }
+    .art-wide text { fill: currentColor; stroke: none; font: 700 26px var(--display); }
+    .hero h1 { font-size: 5rem; }
+    .hero .eyebrow { font-size: .85rem; }
+
+    /* Results: no tabs; standings and team wins side by side, the picks grid full width below */
+    .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 40px; align-items: start; }
+    .wrap > * { grid-column: 1 / -1; }
+    #standings { grid-column: 1; }
+    #teams { grid-column: 2; }
+    .tabs { display: none; }
+    .panel[hidden] { display: block; }
+    .panel::before { content: attr(data-title); display: block; font: 800 1.9rem/1 var(--display);
+      text-transform: uppercase; letter-spacing: .01em; margin: 0 0 14px; }
+    #picks { margin-top: 40px; }
+    .chips { grid-template-columns: 1fr 1fr 1fr; }
+    .cta { max-width: 360px; }
+    /* Team rows: round pills beside the name instead of underneath */
+    .team { padding: 8px 14px; }
+    .team .tn { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+    .team .tmeta { grid-column: 1; grid-row: 2; }
+    .team .pips { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; }
+    .team .w { min-width: 52px; }
+  }
+  /* Static page (GitHub Pages): hidden until the pool's data arrives */
+  .load-msg { display: none; }
+  html.loading body > .wrap { visibility: hidden; }
+  html.loading .load-msg { display: block; position: fixed; left: 0; right: 0; top: 40vh; padding: 0 24px;
+    text-align: center; font: 500 1rem Inter, sans-serif; color: var(--text); opacity: .75; }
+  html.loading .load-msg.err { opacity: 1; }
+</style>
+</head>
+<body>
+<script type="application/json" id="boot"><?!= boot ?></script>
+<script>
+// Where the data comes from. Inside Apps Script the server fills in #boot above.
+// As a static page (GitHub Pages) #boot is left unfilled, so the page reads pools.js and asks the
+// Apps Script web app for the data instead. With no pool set up it shows sample data.
+window.PICKEM = (function () {
+  var html = document.documentElement, raw = document.getElementById('boot').textContent;
+  var P = { isStatic: /^\s*<\?/.test(raw), boot: null, api: '', pool: '' };
+  var asked = (location.search.match(/[?&]pool=([\w-]+)/) || [])[1] || '';
+  if (!P.isStatic) { try { P.boot = JSON.parse(raw); } catch (e) {} }
+  P.setSport = function (s) {
+    s = /^(nfl|nhl|mlb)$/.test(s) ? s : 'nfl';
+    html.classList.remove('nfl', 'nhl', 'mlb'); html.classList.add(s);
+    if (P.isStatic) {
+      var icon = document.getElementById('favicon');
+      if (!icon) { icon = document.createElement('link'); icon.id = 'favicon'; icon.rel = 'icon'; document.head.appendChild(icon); }
+      icon.href = 'icons/icon-' + s + '.png';
+    }
+  };
+  P.setSport((P.boot && P.boot.sport) || asked);
+  if (P.isStatic) html.classList.add('loading');
+
+  function failed(text) {
+    var box = document.getElementById('loadMsg');
+    if (box) { box.textContent = text; box.classList.add('err'); }
+  }
+  // kind: 'boot' (entry form) or 'results'. ready(data, mode): mode is 'gas', 'static' or 'demo'.
+  P.load = function (kind, ready) {
+    if (!P.isStatic) { ready(P.boot, P.boot && P.boot.teams ? 'gas' : 'demo'); return; }
+    var s = document.createElement('script');
+    s.src = 'pools.js';
+    s.onload = s.onerror = function () {
+      var pools = window.PICKEM_POOLS || {};
+      var keys = Object.keys(pools).filter(function (k) { return pools[k]; });
+      if (asked && !pools[asked]) { failed('No pool called "' + asked + '" is set up.'); return; }
+      P.pool = asked || keys[0] || '';
+      if (!P.pool) { html.classList.remove('loading'); ready(null, 'demo'); return; }
+      P.api = pools[P.pool];
+      P.setSport(P.pool);
+      fetch(P.api + '?api=' + kind)
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (!data || data.error) throw new Error((data && data.error) || 'empty');
+          P.setSport(data.sport);
+          html.classList.remove('loading');
+          ready(data, 'static');
+        })
+        .catch(function (err) {
+          if (window.console) console.error('Pool data did not load:', err);
+          failed("Couldn't load the pool. Refresh the page to try again.");
+        });
+    };
+    document.head.appendChild(s);
+  };
+  // Sends {action, entry} to the web app. Plain text so the browser sends it without a preflight check.
+  P.post = function (body) {
+    return fetch(P.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  };
+  return P;
+})();
+</script>
+<div id="loadMsg" class="load-msg" role="status">Loading…</div>
+
+<div class="wrap">
+  <header class="hero">
+      <svg class="hero-art art-field sport-nfl" viewBox="0 0 390 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M15 10 V140 M60 10 V140 M105 10 V140 M150 10 V140 M195 10 V140 M240 10 V140 M285 10 V140 M330 10 V140 M375 10 V140"/>
+        <path d="M24 52 v7 M24 91 v7 M33 52 v7 M33 91 v7 M42 52 v7 M42 91 v7 M51 52 v7 M51 91 v7 M69 52 v7 M69 91 v7 M78 52 v7 M78 91 v7 M87 52 v7 M87 91 v7 M96 52 v7 M96 91 v7 M114 52 v7 M114 91 v7 M123 52 v7 M123 91 v7 M132 52 v7 M132 91 v7 M141 52 v7 M141 91 v7 M159 52 v7 M159 91 v7 M168 52 v7 M168 91 v7 M177 52 v7 M177 91 v7 M186 52 v7 M186 91 v7 M204 52 v7 M204 91 v7 M213 52 v7 M213 91 v7 M222 52 v7 M222 91 v7 M231 52 v7 M231 91 v7 M249 52 v7 M249 91 v7 M258 52 v7 M258 91 v7 M267 52 v7 M267 91 v7 M276 52 v7 M276 91 v7 M294 52 v7 M294 91 v7 M303 52 v7 M303 91 v7 M312 52 v7 M312 91 v7 M321 52 v7 M321 91 v7 M339 52 v7 M339 91 v7 M348 52 v7 M348 91 v7 M357 52 v7 M357 91 v7 M366 52 v7 M366 91 v7 M384 52 v7 M384 91 v7 M393 52 v7 M393 91 v7"/>
+        <text x="55" y="132" text-anchor="end">1</text><text x="65" y="132">0</text><text x="145" y="132" text-anchor="end">2</text><text x="155" y="132">0</text><text x="235" y="132" text-anchor="end">3</text><text x="245" y="132">0</text><text x="325" y="132" text-anchor="end">4</text><text x="335" y="132">0</text>
+      </svg>
+      <!-- Desktop only: the full field, goal line to goal line -->
+      <svg class="hero-art art-wide sport-nfl" viewBox="0 0 880 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M40 10 V140 M80 10 V140 M120 10 V140 M160 10 V140 M200 10 V140 M240 10 V140 M280 10 V140 M320 10 V140 M360 10 V140 M400 10 V140 M440 10 V140 M480 10 V140 M520 10 V140 M560 10 V140 M600 10 V140 M640 10 V140 M680 10 V140 M720 10 V140 M760 10 V140 M800 10 V140 M840 10 V140"/>
+        <path d="M48 52 v7 M48 91 v7 M56 52 v7 M56 91 v7 M64 52 v7 M64 91 v7 M72 52 v7 M72 91 v7 M88 52 v7 M88 91 v7 M96 52 v7 M96 91 v7 M104 52 v7 M104 91 v7 M112 52 v7 M112 91 v7 M128 52 v7 M128 91 v7 M136 52 v7 M136 91 v7 M144 52 v7 M144 91 v7 M152 52 v7 M152 91 v7 M168 52 v7 M168 91 v7 M176 52 v7 M176 91 v7 M184 52 v7 M184 91 v7 M192 52 v7 M192 91 v7 M208 52 v7 M208 91 v7 M216 52 v7 M216 91 v7 M224 52 v7 M224 91 v7 M232 52 v7 M232 91 v7 M248 52 v7 M248 91 v7 M256 52 v7 M256 91 v7 M264 52 v7 M264 91 v7 M272 52 v7 M272 91 v7 M288 52 v7 M288 91 v7 M296 52 v7 M296 91 v7 M304 52 v7 M304 91 v7 M312 52 v7 M312 91 v7 M328 52 v7 M328 91 v7 M336 52 v7 M336 91 v7 M344 52 v7 M344 91 v7 M352 52 v7 M352 91 v7 M368 52 v7 M368 91 v7 M376 52 v7 M376 91 v7 M384 52 v7 M384 91 v7 M392 52 v7 M392 91 v7 M408 52 v7 M408 91 v7 M416 52 v7 M416 91 v7 M424 52 v7 M424 91 v7 M432 52 v7 M432 91 v7 M448 52 v7 M448 91 v7 M456 52 v7 M456 91 v7 M464 52 v7 M464 91 v7 M472 52 v7 M472 91 v7 M488 52 v7 M488 91 v7 M496 52 v7 M496 91 v7 M504 52 v7 M504 91 v7 M512 52 v7 M512 91 v7 M528 52 v7 M528 91 v7 M536 52 v7 M536 91 v7 M544 52 v7 M544 91 v7 M552 52 v7 M552 91 v7 M568 52 v7 M568 91 v7 M576 52 v7 M576 91 v7 M584 52 v7 M584 91 v7 M592 52 v7 M592 91 v7 M608 52 v7 M608 91 v7 M616 52 v7 M616 91 v7 M624 52 v7 M624 91 v7 M632 52 v7 M632 91 v7 M648 52 v7 M648 91 v7 M656 52 v7 M656 91 v7 M664 52 v7 M664 91 v7 M672 52 v7 M672 91 v7 M688 52 v7 M688 91 v7 M696 52 v7 M696 91 v7 M704 52 v7 M704 91 v7 M712 52 v7 M712 91 v7 M728 52 v7 M728 91 v7 M736 52 v7 M736 91 v7 M744 52 v7 M744 91 v7 M752 52 v7 M752 91 v7 M768 52 v7 M768 91 v7 M776 52 v7 M776 91 v7 M784 52 v7 M784 91 v7 M792 52 v7 M792 91 v7 M808 52 v7 M808 91 v7 M816 52 v7 M816 91 v7 M824 52 v7 M824 91 v7 M832 52 v7 M832 91 v7"/>
+        <text x="115" y="132" text-anchor="end">1</text><text x="125" y="132">0</text><text x="195" y="132" text-anchor="end">2</text><text x="205" y="132">0</text><text x="275" y="132" text-anchor="end">3</text><text x="285" y="132">0</text><text x="355" y="132" text-anchor="end">4</text><text x="365" y="132">0</text><text x="435" y="132" text-anchor="end">5</text><text x="445" y="132">0</text><text x="515" y="132" text-anchor="end">4</text><text x="525" y="132">0</text><text x="595" y="132" text-anchor="end">3</text><text x="605" y="132">0</text><text x="675" y="132" text-anchor="end">2</text><text x="685" y="132">0</text><text x="755" y="132" text-anchor="end">1</text><text x="765" y="132">0</text>
+      </svg>
+      <!-- Rink (NHL) -->
+      <svg class="hero-art art-field sport-nhl" viewBox="0 0 390 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g class="rk-red"><path class="ln" d="M195.0 10 V140"/><path class="thin" d="M-0.8 10 V140"/><path class="thin" d="M390.8 10 V140"/><circle class="dot" cx="195.0" cy="75.0" r="2.2"/><circle class="dot" cx="151.0" cy="26.6" r="2.2"/><circle class="dot" cx="151.0" cy="123.4" r="2.2"/><circle class="dot" cx="239.0" cy="26.6" r="2.2"/><circle class="dot" cx="239.0" cy="123.4" r="2.2"/><circle cx="43.2" cy="26.6" r="33.0"/><circle class="dot" cx="43.2" cy="26.6" r="2.2"/><circle cx="43.2" cy="123.4" r="33.0"/><circle class="dot" cx="43.2" cy="123.4" r="2.2"/><circle cx="346.8" cy="26.6" r="33.0"/><circle class="dot" cx="346.8" cy="26.6" r="2.2"/><circle cx="346.8" cy="123.4" r="33.0"/><circle class="dot" cx="346.8" cy="123.4" r="2.2"/><path d="M-0.8 66.2 h9.9 a13.2 13.2 0 0 1 0 17.6 h-9.9"/><path d="M390.8 66.2 h-9.9 a13.2 13.2 0 0 0 0 17.6 h9.9"/></g>
+        <g class="rk-blue"><path class="ln" d="M140.0 10 V140"/><path class="ln" d="M250.0 10 V140"/><circle cx="195.0" cy="75.0" r="33.0"/></g>
+      </svg>
+      <svg class="hero-art art-wide sport-nhl" viewBox="0 0 880 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <g class="rk-red"><path class="ln" d="M440.0 10 V140"/><path class="thin" d="M208.6 10 V140"/><path class="thin" d="M671.4 10 V140"/><circle class="dot" cx="440.0" cy="75.0" r="2.6"/><circle class="dot" cx="388.0" cy="17.8" r="2.6"/><circle class="dot" cx="388.0" cy="132.2" r="2.6"/><circle class="dot" cx="492.0" cy="17.8" r="2.6"/><circle class="dot" cx="492.0" cy="132.2" r="2.6"/><circle cx="260.6" cy="17.8" r="39.0"/><circle class="dot" cx="260.6" cy="17.8" r="2.6"/><circle cx="260.6" cy="132.2" r="39.0"/><circle class="dot" cx="260.6" cy="132.2" r="2.6"/><circle cx="619.4" cy="17.8" r="39.0"/><circle class="dot" cx="619.4" cy="17.8" r="2.6"/><circle cx="619.4" cy="132.2" r="39.0"/><circle class="dot" cx="619.4" cy="132.2" r="2.6"/><path d="M208.6 64.6 h11.7 a15.6 15.6 0 0 1 0 20.8 h-11.7"/><path d="M671.4 64.6 h-11.7 a15.6 15.6 0 0 0 0 20.8 h11.7"/></g>
+        <g class="rk-blue"><path class="ln" d="M375.0 10 V140"/><path class="ln" d="M505.0 10 V140"/><circle cx="440.0" cy="75.0" r="39.0"/></g>
+      </svg>
+      <!-- Diamond (MLB) -->
+      <svg class="hero-art art-field sport-mlb" viewBox="0 0 390 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g class="bb-dirt"><circle cx="252.3" cy="117.7" r="11.7"/><circle cx="195.0" cy="60.4" r="11.7"/><circle cx="137.7" cy="117.7" r="11.7"/><circle cx="195.0" cy="120.5" r="8.1"/><path d="M276.2 93.8 L274.1 88.1 L271.6 82.5 L268.6 77.1 L265.3 72.0 L261.7 67.0 L257.7 62.4 L253.4 58.1 L248.8 54.1 L243.9 50.4 L238.7 47.1 L233.4 44.1 L227.8 41.6 L222.1 39.4 L216.2 37.7 L210.2 36.4 L204.2 35.5 L198.1 35.1 L191.9 35.1 L185.8 35.5 L179.8 36.4 L173.8 37.7 L167.9 39.4 L162.2 41.6 L156.6 44.1 L151.3 47.1 L146.1 50.4 L141.2 54.1 L136.6 58.1 L132.3 62.4 L128.3 67.0 L124.7 72.0 L121.4 77.1 L118.4 82.5 L115.9 88.1 L113.8 93.8"/><path d="M405.0 -35.0 L389.5 -49.5 L373.0 -62.8 L355.6 -74.9 L337.3 -85.7 L318.4 -95.2 L298.8 -103.3 L278.7 -110.0 L258.1 -115.2 L237.3 -119.0 L216.2 -121.2 L195.0 -122.0 L173.8 -121.2 L152.7 -119.0 L131.9 -115.2 L111.3 -110.0 L91.2 -103.3 L71.6 -95.2 L52.7 -85.7 L34.4 -74.9 L17.0 -62.8 L0.5 -49.5 L-15.0 -35.0"/><circle cx="195.0" cy="175.0" r="11.7"/></g>
+  <g class="bb-chalk"><path class="ln" d="M-72.3 -92.3 L195.0 175.0 L462.3 -92.3"/><path d="M252.3 117.7 L195.0 60.4 L137.7 117.7"/><rect class="base" x="248.3" y="113.7" width="8.0" height="8.0" transform="rotate(45 252.3 117.7)"/><rect class="base" x="191.0" y="56.4" width="8.0" height="8.0" transform="rotate(45 195.0 60.4)"/><rect class="base" x="133.7" y="113.7" width="8.0" height="8.0" transform="rotate(45 137.7 117.7)"/><path class="base" d="M190.5 170.5 h9.0 v4.5 l-4.5 4.5 l-4.5 -4.5 z"/></g>
+</svg>
+      <svg class="hero-art art-wide sport-mlb" viewBox="0 0 880 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g class="bb-dirt"><circle cx="487.7" cy="132.3" r="9.8"/><circle cx="440.0" cy="84.5" r="9.8"/><circle cx="392.3" cy="132.3" r="9.8"/><circle cx="440.0" cy="134.6" r="6.8"/><path d="M507.7 112.3 L505.9 107.5 L503.8 102.9 L501.4 98.4 L498.6 94.1 L495.6 90.0 L492.2 86.2 L488.6 82.6 L484.8 79.2 L480.7 76.2 L476.4 73.4 L472.0 70.9 L467.3 68.8 L462.6 67.0 L457.7 65.6 L452.7 64.5 L447.6 63.8 L442.5 63.4 L437.5 63.4 L432.4 63.8 L427.3 64.5 L422.3 65.6 L417.4 67.0 L412.7 68.8 L408.0 70.9 L403.6 73.4 L399.3 76.2 L395.2 79.2 L391.4 82.6 L387.8 86.2 L384.4 90.0 L381.4 94.1 L378.6 98.4 L376.2 102.9 L374.1 107.5 L372.3 112.3"/><path d="M615.0 5.0 L602.1 -7.0 L588.3 -18.1 L573.8 -28.2 L558.6 -37.2 L542.8 -45.1 L526.5 -51.9 L509.7 -57.5 L492.6 -61.8 L475.2 -65.0 L457.7 -66.9 L440.0 -67.5 L422.3 -66.9 L404.8 -65.0 L387.4 -61.8 L370.3 -57.5 L353.5 -51.9 L337.2 -45.1 L321.4 -37.2 L306.2 -28.2 L291.7 -18.1 L277.9 -7.0 L265.0 5.0"/><circle cx="440.0" cy="180.0" r="9.8"/></g>
+  <g class="bb-chalk"><path class="ln" d="M217.3 -42.7 L440.0 180.0 L662.7 -42.7"/><path d="M487.7 132.3 L440.0 84.5 L392.3 132.3"/><rect class="base" x="484.3" y="128.9" width="6.8" height="6.8" transform="rotate(45 487.7 132.3)"/><rect class="base" x="436.6" y="81.1" width="6.8" height="6.8" transform="rotate(45 440.0 84.5)"/><rect class="base" x="388.9" y="128.9" width="6.8" height="6.8" transform="rotate(45 392.3 132.3)"/><path class="base" d="M436.3 176.3 h7.4 v3.7 l-3.7 3.7 l-3.7 -3.7 z"/></g>
+</svg>
+      <div class="eyebrow league">NFL</div>
+      <h1 class="pool-name">Playoff Pick'em</h1>
+  </header>
+
+  <div id="demoNote" class="demo" hidden>Preview mode with sample data. Not connected to Google Sheets.</div>
+  <a class="cta" id="cta" target="_top" hidden>Enter the pool</a>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="standings">Standings</button>
+    <button role="tab" aria-selected="false" data-tab="teams">Team wins</button>
+    <button role="tab" aria-selected="false" data-tab="picks">All picks</button>
+  </div>
+
+  <section class="panel" id="standings" data-title="Standings"></section>
+  <section class="panel" id="teams" data-title="Team wins" hidden></section>
+  <section class="panel" id="picks" data-title="All picks" hidden></section>
+
+  <p class="updated" id="updated"></p>
+</div>
+
+<script>
+PICKEM.load('results', function (R, mode) {
+  // ---------- Data (from Apps Script, or sample data for previewing) ----------
+  var $ = function (id) { return document.getElementById(id); };
+  if (mode === 'demo' || !R || !R.teams) R = sampleData();
+  // On GitHub Pages the "Enter the pool" link stays on the same site (it is '' once entries close).
+  if (mode === 'static' && R.formUrl) R.formUrl = './?pool=' + encodeURIComponent(PICKEM.pool);
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return (Math.round(n * 10) / 10).toString(); }
+
+  var N = R.teams.length, byName = {};
+  R.teams.forEach(function (t) { byName[t.name] = t; });
+  // Keep in sync with teamScore_() in Code.gs
+  function teamScore(pts, t) {
+    if (!t || !pts) return 0;
+    return R.rounds.reduce(function (sum, r, i) { return sum + pts * (t.rounds[i] || 0) * r.multiplier; }, 0);
+  }
+
+  document.title = ((R.league || '') + ' ' + R.poolName).trim() + ' standings';
+  Array.prototype.forEach.call(document.querySelectorAll('.league'), function (el) { el.textContent = R.league || ''; });
+  Array.prototype.forEach.call(document.querySelectorAll('.pool-name'), function (el) { el.textContent = R.poolName; });
+  if (R.formUrl) { $('cta').href = R.formUrl; $('cta').hidden = false; }
+  $('updated').textContent = 'Updated ' + new Date(R.updated).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) +
+    ' · Refresh for the latest';
+
+  var hiddenNote = R.revealed ? '' :
+    '<div class="note"><strong>Picks are revealed at ' + ({ nhl: 'the first puck drop', mlb: 'the first pitch' }[R.sport] || 'first kickoff') + '</strong>' +
+    (R.deadline ? ' (' + esc(new Date(R.deadline).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + ')' : '') +
+    '. Until then you can see who\'s in.</div>';
+
+  // ---------- Standings ----------
+  function renderStandings() {
+    if (!R.entries.length) { $('standings').innerHTML = '<p class="empty">No entries yet.</p>'; return; }
+    var html = hiddenNote + '<ol class="board">';
+    R.entries.forEach(function (e, i) {
+      var alive = 0, chips = '';
+      if (e.picks) {
+        var order = Object.keys(e.picks).sort(function (a, b) { return e.picks[b] - e.picks[a]; });
+        order.forEach(function (name) {
+          var t = byName[name], pts = e.picks[name], got = teamScore(pts, t);
+          if (t && !t.out) alive++;
+          chips += '<li class="' + (t && t.out ? 'out ' : '') + (got ? 'scored' : '') + '"><span class="p">' + pts + '</span>' +
+            '<span class="t">' + esc(name) + '</span>' + (got ? '<span class="e">+' + fmt(got) + '</span>' : '') + '</li>';
+        });
+      }
+      var lead = R.revealed && e.rank === 1 && e.total > 0;
+      html += '<li class="row' + (lead ? ' lead' : '') + '"><button type="button"' + (e.picks ? '' : ' disabled') + '>' +
+        '<span class="rank">' + (R.revealed ? e.rank : i + 1) + '</span>' +
+        '<span class="who"><span class="nm">' + esc(e.name) + '</span>' +
+        (e.picks ? '<span class="meta">' + alive + ' of ' + N + ' teams alive</span>' : '') + '</span>' +
+        (R.revealed ? '<span class="total">' + fmt(e.total) + '<small>pts</small></span><span class="chev">▼</span>' : '') +
+        '</button>' + (e.picks ? '<div class="detail"><ul class="chips">' + chips + '</ul></div>' : '') + '</li>';
+    });
+    $('standings').innerHTML = html + '</ol>';
+  }
+  $('standings').addEventListener('click', function (e) {
+    var b = e.target.closest('.row > button'); if (!b || b.disabled) return;
+    b.parentNode.classList.toggle('open');
+  });
+
+  // AFC / Eastern / NL in red, NFC / Western / AL in blue. "Eastern" and "Western" show as EAST and WEST.
+  // Seed column: a number shows as "1 Seed"; text (e.g. "Atlantic 1", "Wild Card 2") shows as written
+  function seedText(s) { s = String(s == null ? '' : s).trim(); return /^\d+$/.test(s) ? s + ' Seed' : s; }
+  // Sort order for ties: 1, 2, 3… and division seeds by number, wild cards after them
+  function seedRank(s) { s = String(s == null ? '' : s); var n = Number((s.match(/\d+/) || [99])[0]);
+    return /wild|wc/i.test(s) ? 10 + n : n; }
+  function confTag(conf) {
+    if (!conf) return '';
+    var c = String(conf).trim(), k = c.toLowerCase(), label = c.toUpperCase(), color = '';
+    if (k === 'afc' || k.indexOf('east') === 0) { color = 'red'; if (k !== 'afc') label = 'EAST'; }
+    else if (k === 'nfc' || k.indexOf('west') === 0) { color = 'blue'; if (k !== 'nfc') label = 'WEST'; }
+    else if (k === 'al' || k.indexOf('american') === 0) { color = 'blue'; label = 'AL'; }
+    else if (k === 'nl' || k.indexOf('national') === 0) { color = 'red'; label = 'NL'; }
+    return '<span class="tag ' + color + '">' + esc(label) + '</span> ';
+  }
+
+  // ---------- Team wins: most wins first, then alive before eliminated, then seed ----------
+  function renderTeams() {
+    var html = '<ul class="teams">';
+    R.teams.slice()
+      .sort(function (a, b) { return b.wins - a.wins || (a.out - b.out) || seedRank(a.seed) - seedRank(b.seed); })
+      .forEach(function (t) {
+        var status = t.champ ? '<span class="status champ">🏆 Champions</span>'
+          : t.out ? '<span class="status">Eliminated</span>' : '<span class="status">Alive</span>';
+        // Filled = won the round. For a series, the games won show next to the label (e.g. R1 3).
+        // Filled once the team has won the round; empty if it lost, had a bye, or the round isn't over.
+        var pips = R.rounds.map(function (r, i) {
+          return '<span class="pip' + (t.advanced[i] ? ' won' : '') + '" title="' + esc(r.name) + '">' + esc(r.short) + '</span>';
+        }).join('');
+        html += '<li class="team' + (t.out ? ' out' : '') + (t.champ ? ' champ' : '') + '">' +
+          '<span class="tn">' + esc(t.name) + '<span class="tmeta">' +
+          confTag(t.conf) +
+          (t.seed ? esc(seedText(t.seed)) + ' · ' : '') + status + '</span>' +
+          '<span class="pips">' + pips + '</span></span>' +
+          '<span class="w">' + t.wins + '<small>' + (t.wins === 1 ? 'win' : 'wins') + '</small></span></li>';
+      });
+    $('teams').innerHTML = html + '</ul>';
+  }
+
+  // ---------- All picks grid ----------
+  function renderPicks() {
+    if (!R.revealed) { $('picks').innerHTML = hiddenNote; return; }
+    if (!R.entries.length) { $('picks').innerHTML = '<p class="empty">No entries yet.</p>'; return; }
+    var teams = R.teams.slice().sort(function (a, b) { return b.wins - a.wins || (a.out - b.out); });
+    var h = '<div class="grid-wrap"><table class="grid"><thead><tr><th class="sticky">Entry</th><th>Pts</th>';
+    teams.forEach(function (t) { h += '<th class="team-h' + (t.out ? ' out' : '') + '"><span>' + esc(t.name) + '</span></th>'; });
+    h += '</tr><tr class="wins"><th class="sticky lbl">Wins</th><th></th>';
+    teams.forEach(function (t) { h += '<th' + (t.out ? ' class="out"' : '') + '>' + t.wins + (t.champ ? '🏆' : '') + '</th>'; });
+    h += '</tr></thead><tbody>';
+    R.entries.forEach(function (e) {
+      h += '<tr><td class="sticky">' + esc(e.name) + '</td><td class="tot">' + fmt(e.total) + '</td>';
+      teams.forEach(function (t) {
+        var pts = e.picks[t.name], got = teamScore(pts, t);
+        h += '<td class="v' + (got ? ' scored' : '') + (t.out && !got ? ' out' : '') + '">' + pts + '</td>';
+      });
+      h += '</tr>';
+    });
+    h += '</tbody></table></div>' +
+      '<div class="legend"><span>Numbers are the points each entry assigned.</span>' +
+      '<span><i style="background:var(--accent-soft);outline:1px solid var(--accent)"></i>Team has scored</span>' +
+      '<span><i style="background:var(--lo);opacity:.5"></i>Eliminated</span></div>';
+    $('picks').innerHTML = h;
+  }
+
+  // ---------- Tabs ----------
+  document.querySelector('.tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    Array.prototype.forEach.call(this.children, function (x) {
+      var on = x === b; x.setAttribute('aria-selected', on);
+      $(x.dataset.tab).hidden = !on;
+    });
+  });
+
+  renderStandings(); renderTeams(); renderPicks();
+
+  // ---------- Sample data for local preview ----------
+  function sampleData() {
+    $('demoNote').hidden = false;
+    var names = [['Kansas City','AFC',1],['Buffalo','AFC',2],['Baltimore','AFC',3],['Houston','AFC',4],['LA Chargers','AFC',5],
+      ['Pittsburgh','AFC',6],['Denver','AFC',7],['Detroit','NFC',1],['Philadelphia','NFC',2],['LA Rams','NFC',3],
+      ['Tampa Bay','NFC',4],['Minnesota','NFC',5],['Washington','NFC',6],['Green Bay','NFC',7]];
+    var rounds = [{ name: 'Wild Card', short: 'WC', bestOf: 1, multiplier: 1 }, { name: 'Divisional', short: 'DIV', bestOf: 1, multiplier: 1 },
+      { name: 'Conf. Championship', short: 'CONF', bestOf: 1, multiplier: 1 }, { name: 'Super Bowl', short: 'SB', bestOf: 1, multiplier: 1.5 }];
+    // After the Divisional round: [won WC, won DIV, won CONF, won SB, eliminated]
+    var res = { 'Kansas City': [0,1,0,0,0], 'Buffalo': [1,1,0,0,0], 'Baltimore': [1,0,0,0,1], 'Houston': [0,0,0,0,1],
+      'LA Chargers': [0,0,0,0,1], 'Pittsburgh': [0,0,0,0,1], 'Denver': [1,0,0,0,1], 'Detroit': [0,1,0,0,0],
+      'Philadelphia': [1,1,0,0,0], 'LA Rams': [1,0,0,0,1], 'Tampa Bay': [0,0,0,0,1], 'Minnesota': [0,0,0,0,1],
+      'Washington': [1,0,0,0,1], 'Green Bay': [0,0,0,0,1] };
+    var teams = names.map(function (n) {
+      var r = res[n[0]], games = r.slice(0, 4), adv = games.map(function (g) { return g >= 1; });
+      return { name: n[0], conf: n[1], seed: String(n[2]), out: !!r[4], rounds: games, advanced: adv,
+        wins: games.reduce(function (a, b) { return a + b; }, 0), champ: adv[3] };
+    });
+    var people = ['Jordan Smith','Sam Lee','Alex Rivera','Casey Morgan','Taylor Brooks','Jordan Smith #2','Riley Chen','Morgan Diaz','Jamie Patel'];
+    var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    var d = { poolName: "Playoff Pick'em", league: 'NFL', rounds: rounds, teams: teams, revealed: true, deadline: null,
+      formUrl: '', updated: new Date().toISOString(), entries: [] };
+    var tmap = {}; teams.forEach(function (t) { tmap[t.name] = t; });
+    people.forEach(function (p) {
+      var order = teams.map(function (t) { return t.name; }).sort(function () { return rnd() - .5; });
+      var picks = {}, total = 0;
+      order.forEach(function (n, i) { picks[n] = 14 - i; });
+      Object.keys(picks).forEach(function (n) { var t = tmap[n];
+        rounds.forEach(function (r, i) { total += picks[n] * t.rounds[i] * r.multiplier; }); });
+      d.entries.push({ name: p, total: total, picks: picks });
+    });
+    d.entries.sort(function (a, b) { return b.total - a.total; });
+    d.entries.forEach(function (e, i) { e.rank = i && e.total === d.entries[i-1].total ? d.entries[i-1].rank : i + 1; });
+    return d;
+  }
+});
+</script>
+</body>
+</html>
